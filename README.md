@@ -10,6 +10,12 @@ leurs notifications.
 > CI/CD, ni signature d'images, ni provenance, ni SBOM, ni analyse de
 > vulnérabilités. Ces éléments relèvent de la phase suivante du Lab 1 et seront
 > ajoutés autour de cette application.
+>
+> La cible de conteneurisation est déjà documentée dans
+> [`docs/containerization.md`](docs/containerization.md) : SQLite conservée avec un
+> volume Docker nommé partagé, sur un seul hôte, et un one-shot `bootstrap` qui
+> initialise le schéma puis le seed de démonstration. Aucun fichier Docker ou
+> Compose n'est encore présent.
 
 ## Sommaire
 
@@ -73,26 +79,45 @@ Détails complets : [`docs/architecture.md`](docs/architecture.md).
 Depuis la racine du dépôt :
 
 ```bash
-/usr/bin/python3.11 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements-dev.txt
-python -m scripts.dev
+make install   # crée .venv et installe requirements-dev.txt
+make dev       # schémas, seed si nécessaire, puis les trois services
 ```
 
-`scripts/dev.py` :
+Ouvrir ensuite <http://127.0.0.1:8001/login>.
+
+Pour arrêter l'ensemble : `Ctrl+C`.
+
+`make dev` exécute `python -m scripts.dev`, qui :
 
 1. crée un fichier `.env` avec un `INTERNAL_JWT_SECRET` aléatoire s'il n'existe pas ;
 2. initialise les schémas SQLite ;
 3. crée les données de démonstration si la base est vide ;
 4. lance les trois services et agrège leurs journaux.
 
-Ouvrir ensuite <http://127.0.0.1:8001/login>.
-
-Pour arrêter l'ensemble : `Ctrl+C`.
-
 > Le secret JWT est obligatoire et n'a pas de valeur par défaut. Sans `.env`,
-> `scripts/dev.py` en génère un ; un lancement manuel des services nécessite un
-> `INTERNAL_JWT_SECRET` d'au moins 16 caractères.
+> `scripts/dev.py` ou `scripts/serve.py` en génère un ; un lancement manuel des
+> services nécessite un `INTERNAL_JWT_SECRET` d'au moins 16 caractères.
+
+## Commandes
+
+Toutes les commandes passent par le `Makefile` ; `make` seul affiche l'aide.
+
+| Commande | Rôle |
+|----------|------|
+| `make install` | Crée `.venv` et installe les dépendances |
+| `make dev` | Lance les trois services |
+| `make requests` | Lance `service_requests` seul (BFF, 8001) |
+| `make documents` | Lance `service_documents` seul (8002) |
+| `make notifications` | Lance `service_notifications` seul (8003) |
+| `make init` | Crée les schémas SQLite |
+| `make seed` | Ajoute les données de démonstration si la base est vide |
+| `make reset` | Supprime base et documents, puis recrée la démo |
+| `make test` | Lance `pytest` |
+| `make lint` | Lance `ruff check .` |
+| `make check` | Lint puis tests |
+
+Les commandes équivalentes sans Make restent disponibles : `python -m scripts.dev`,
+`python -m scripts.serve <service>`, `python -m scripts.init_db`, etc.
 
 ## Comptes de démonstration
 
@@ -107,21 +132,31 @@ documents et notifications.
 
 ## Lancer les services séparément
 
-Chaque service est une application FastAPI autonome avec sa propre factory.
-Dans un terminal activé sur le venv, avec un `.env` valide :
+Chaque service est une application FastAPI autonome avec sa propre factory. Le
+`Makefile` expose une cible par service ; l'hôte et le port sont lus dans la
+configuration (`.env`) :
 
 ```bash
-python -m uvicorn service_requests.main:create_app      --factory --port 8001
-python -m uvicorn service_documents.main:create_app     --factory --port 8002
-python -m uvicorn service_notifications.main:create_app --factory --port 8003
+make requests       # service_requests (BFF, 8001)
+make documents      # service_documents (8002)
+make notifications  # service_notifications (8003)
 ```
+
+Lancer une cible par terminal. Équivalent sans Make :
+`python -m scripts.serve <service>`. C'est ce point d'entrée unique
+(`scripts/serve.py`) qui servira de commande aux conteneurs.
+
+`service_requests` a besoin des deux autres services pour les pages documents et
+notifications : lancé seul, il répond 503 sur ces pages, sans interrompre le
+reste. Les notifications sont best-effort, l'application continue de fonctionner
+si elles sont indisponibles.
 
 Chaque service initialise son propre schéma au démarrage. Pour créer les comptes
 et les données de démonstration :
 
 ```bash
-python -m scripts.init_db   # schémas uniquement
-python -m scripts.seed      # comptes + données (idempotent)
+make init   # schémas uniquement
+make seed   # comptes + données (idempotent)
 ```
 
 Les URLs internes sont configurables via `DOCUMENTS_SERVICE_URL` et
@@ -130,8 +165,9 @@ Les URLs internes sont configurables via `DOCUMENTS_SERVICE_URL` et
 ## Tests et qualité
 
 ```bash
-python -m pytest          # 35 tests unitaires et d'intégration
-ruff check .              # lint
+make test     # 35 tests unitaires et d'intégration
+make lint     # ruff check .
+make check    # lint puis tests
 ```
 
 La suite d'intégration lance réellement les trois services sur des ports libres,
@@ -147,8 +183,8 @@ avec une base et un répertoire de documents temporaires, puis vérifie :
 ## Réinitialisation des données
 
 ```bash
-python -m scripts.reset_data        # confirmation interactive (taper RESET)
-python -m scripts.reset_data --yes  # sans confirmation
+make reset                          # confirmation interactive (taper RESET)
+python -m scripts.reset_data --yes   # sans confirmation
 ```
 
 Cette commande supprime la base SQLite, les fichiers déposés, puis recrée les
@@ -160,6 +196,7 @@ données de démonstration.
 .
 ├── AGENTS.md                    # consignes et état du dépôt
 ├── README.md
+├── Makefile                     # commandes locales (make help)
 ├── pyproject.toml               # configuration pytest et ruff
 ├── requirements.txt
 ├── requirements-dev.txt
@@ -168,7 +205,7 @@ données de démonstration.
 ├── service_requests/            # BFF : auth, demandes, pages, proxy REST
 ├── service_documents/           # dépôt et téléchargement de documents
 ├── service_notifications/       # notifications locales
-├── scripts/                     # init, seed, reset, lancement local
+├── scripts/                     # init, seed, reset, serve, dev
 ├── tests/                       # tests unitaires et d'intégration
 ├── docs/                        # documentation détaillée
 └── data/                        # base et fichiers (ignoré par Git)
@@ -181,6 +218,9 @@ données de démonstration.
 - [`docs/api.md`](docs/api.md) — contrats HTTP exposés et codes d'erreur.
 - [`docs/configuration.md`](docs/configuration.md) — variables d'environnement et
   chemins.
+- [`docs/containerization.md`](docs/containerization.md) — décision de
+  conteneurisation, volume Docker partagé pour SQLite, bootstrap one-shot
+  (schéma + seed), contraintes et alternatives.
 - [`docs/operations.md`](docs/operations.md) — démarrage, sauvegarde, dépannage.
 
 ## Limites connues
@@ -193,6 +233,9 @@ données de démonstration.
 - Les notifications sont **best-effort** : si le service est indisponible,
   l'opération métier principale réussit quand même et l'échec est journalisé.
 - Une seule base SQLite partagée, sans réplication ni haute disponibilité.
+- La conteneurisation est **documentée mais non implémentée** : aucun Dockerfile
+  ni fichier Compose n'existe encore. La cible retenue est un volume Docker nommé
+  partagé, un bootstrap one-shot (schéma + seed idempotent) et un seul hôte.
 - Pas de chiffrement au repos, pas de rotation de secret, pas de limitation de
   débit (rate limiting).
 - L'interface et la documentation sont en français ; le code, les identifiants et

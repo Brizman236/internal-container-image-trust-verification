@@ -20,3 +20,5 @@ data/
 # Logs et divers
 *.log
 .DS_Store
+
+.vscode/

@@ -19,8 +19,8 @@ cp .env.example .env
 # remplacer INTERNAL_JWT_SECRET par une valeur aléatoire longue
 ```
 
-`python -m scripts.dev` crée automatiquement un `.env` avec un secret aléatoire
-s'il est absent, puis démarre l'application.
+`make dev` (ou `python -m scripts.dev`) crée automatiquement un `.env` avec un
+secret aléatoire s'il est absent, puis démarre l'application.
 
 ## Variables
 

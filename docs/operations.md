@@ -8,22 +8,25 @@ production : ces sujets appartiennent à la phase suivante du Lab 1.
 
 ```bash
 cd "Source Code"
-/usr/bin/python3.11 -m venv .venv
-source .venv/bin/activate
-pip install -r requirements-dev.txt
+make install
 ```
 
-`requirements-dev.txt` inclut `requirements.txt` ainsi que `pytest` et `ruff`.
+`make install` crée `.venv` avec `python3.11` et installe
+`requirements-dev.txt`, qui inclut `requirements.txt` ainsi que `pytest` et
+`ruff`. Le `Makefile` utilise ensuite automatiquement `.venv/bin/python`.
+
+Équivalent manuel : `/usr/bin/python3.11 -m venv .venv`, activation, puis
+`pip install -r requirements-dev.txt`.
 
 ## Démarrage
 
 ### Mode tout-en-un
 
 ```bash
-python -m scripts.dev
+make dev
 ```
 
-Le script :
+`make dev` exécute `python -m scripts.dev`, qui :
 
 - crée `.env` avec un secret aléatoire si nécessaire ;
 - initialise les schémas ;
@@ -36,16 +39,27 @@ Interface : <http://127.0.0.1:8001/login>
 
 ### Services séparés
 
-Dans trois terminaux (venv activé, `.env` présent) :
+Une cible Makefile par service, dans trois terminaux :
 
 ```bash
-python -m uvicorn service_requests.main:create_app      --factory --port 8001
-python -m uvicorn service_documents.main:create_app     --factory --port 8002
-python -m uvicorn service_notifications.main:create_app --factory --port 8003
+make requests
+make documents
+make notifications
 ```
 
-Pour un rechargement automatique en développement, ajouter `--reload` à la
-commande du service concerné.
+L'hôte et le port sont lus dans la configuration (`SERVICE_HOST`,
+`REQUESTS_PORT`, `DOCUMENTS_PORT`, `NOTIFICATIONS_PORT`). Équivalent sans Make :
+`python -m scripts.serve <service>`. C'est ce point d'entrée unique qui servira
+de commande aux conteneurs.
+
+Pour un rechargement automatique en développement, ajouter `--reload` :
+
+```bash
+python -m scripts.serve requests --reload
+```
+
+Lancé seul, `service_requests` répond 503 sur les pages documents et
+notifications tant que les services correspondants ne tournent pas.
 
 ### Vérification de santé
 
@@ -79,13 +93,13 @@ démonstration. En production, ces routes seraient désactivées ou filtrées.
 ### Initialiser sans données
 
 ```bash
-python -m scripts.init_db
+make init
 ```
 
 ### Créer les données de démonstration
 
 ```bash
-python -m scripts.seed
+make seed
 ```
 
 Idempotent : si des utilisateurs existent, rien n'est ajouté.
@@ -93,7 +107,7 @@ Idempotent : si des utilisateurs existent, rien n'est ajouté.
 ### Réinitialiser
 
 ```bash
-python -m scripts.reset_data        # demander de taper RESET
+make reset                          # demander de taper RESET
 python -m scripts.reset_data --yes  # sans confirmation
 ```
 
@@ -143,10 +157,11 @@ un contexte réel : les protéger en conséquence.
 ## Tests et lint
 
 ```bash
-python -m pytest           # suite complète, ~15 s
+make test                  # suite complète, ~15 s
+make lint                  # ruff check .
+make check                 # lint puis tests
 python -m pytest tests/unit
 python -m pytest tests/integration -v
-ruff check .
 ```
 
 La suite d'intégration démarre de vrais processus `uvicorn` sur des ports libres et
@@ -163,8 +178,8 @@ utilise une base temporaire. Elle ne touche pas `data/lab1.db`.
 
 ### `internal_jwt_secret Field required`
 
-Aucun `.env` et aucune variable d'environnement. Lancer `python -m scripts.dev`
-(qui génère le secret) ou créer `.env` à partir de `.env.example`.
+Aucun `.env` et aucune variable d'environnement. Lancer `make dev` (qui génère le
+secret) ou créer `.env` à partir de `.env.example`.
 
 ### `INTERNAL_JWT_SECRET doit contenir au moins 16 caractères`
 
@@ -236,6 +251,28 @@ les notifications manquées (pas de file d'attente).
 - Les sessions expirées sont supprimées à la présentation du cookie ; il n'y a pas
   de tâche périodique de nettoyage.
 
+## Conteneurisation (cible)
+
+La cible est documentée dans [`containerization.md`](containerization.md) :
+SQLite conservée, un volume Docker nommé `lab1-data` partagé par les trois
+services sur un seul hôte, et un service one-shot `bootstrap` qui initialise les
+schémas puis exécute le seed de démonstration. **Aucun Dockerfile ni fichier
+Compose n'existe encore.**
+
+En environnement conteneurisé, les procédures de cette page changent sur deux
+points :
+
+- la base et les uploads ne sont plus dans `data/` sur l'hôte mais dans le volume
+  nommé ; la sauvegarde doit utiliser l'API `sqlite3.Connection.backup` depuis un
+  conteneur, puis sauvegarder le répertoire des uploads du volume ;
+- la réinitialisation passe par la suppression explicite du volume ou par un
+  conteneur one-shot. `docker compose down -v` détruit les données et ne doit
+  jamais être utilisé sans sauvegarde. Au démarrage suivant, le bootstrap recrée
+  le schéma et les données de démonstration.
+
+Les commandes de démarrage, de sauvegarde et de restauration conteneurisées seront
+ajoutées avec les Dockerfiles et le fichier Compose.
+
 ## Ce qui n'est pas couvert
 
 - Déploiement derrière un reverse proxy ou TLS.
@@ -243,5 +280,6 @@ les notifications manquées (pas de file d'attente).
 - Rotation des secrets et révocation globale des sessions.
 - Sauvegardes planifiées, métriques, traces distribuées.
 - Durcissement système et pare-feu.
+- Implémentation de la conteneurisation (décision documentée, fichiers absents).
 
 Ces points seront traités avec l'image et la chaîne de confiance du Lab 1.

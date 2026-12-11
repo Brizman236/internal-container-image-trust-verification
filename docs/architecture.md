@@ -259,11 +259,39 @@ complet, chiffrement au repos.
 
 Aucune dépendance frontend, aucun gestionnaire de paquets JavaScript.
 
+## Conteneurisation cible
+
+La conteneurisation est **décidée mais pas encore implémentée** : aucun Dockerfile
+ni fichier Compose n'existe à ce stade.
+
+Le modèle retenu conserve SQLite et partage un **volume Docker nommé** entre les
+trois services, sur un seul hôte Docker :
+
+- volume `lab1-data` monté au même chemin `/app/data` dans `requests`, `documents`
+  et `notifications` ;
+- `DATABASE_PATH=/app/data/lab1.db` et `UPLOAD_DIR=/app/data/uploads` ;
+- service one-shot `bootstrap` qui crée les schémas puis exécute le seed de
+  démonstration avant le démarrage des applications ; le seed est idempotent et
+  sans drapeau ;
+- seul `requests` publie un port ; les services internes restent sur le réseau
+  Compose ;
+- images sans état, sans base, sans fichiers et sans secret.
+
+Ce choix préserve le code d'accès aux données et la base SQLite partagée. Il impose
+en contrepartie un déploiement **mono-hôte**, un volume local compatible avec les
+verrous POSIX et WAL, et une procédure de sauvegarde utilisant l'API de sauvegarde
+SQLite plutôt qu'une copie brute.
+
+La décision complète, les contraintes, les alternatives écartées et les points
+d'implémentation sont détaillés dans
+[`containerization.md`](containerization.md).
+
 ## Limites et évolutions possibles
 
 - Rôles et circuit de validation métier absents.
 - Documents non rattachés à une demande (choix de périmètre).
-- SQLite mono-nœud, pas de haute disponibilité.
+- SQLite mono-nœud, pas de haute disponibilité ; la cible conteneurisée reste
+  limitée à un seul hôte Docker.
 - Pas de pagination sur les listes (volumes de démonstration).
 - Pas de suppression de document ni de demande.
 - Pas de notifications temps réel (polling manuel ou rechargement).

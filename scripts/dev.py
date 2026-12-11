@@ -8,8 +8,6 @@ Utilisation :
 from __future__ import annotations
 
 import os
-import re
-import secrets
 import signal
 import subprocess
 import sys
@@ -21,27 +19,7 @@ PROJECT_ROOT = Path(__file__).resolve().parents[1]
 if str(PROJECT_ROOT) not in sys.path:
     sys.path.insert(0, str(PROJECT_ROOT))
 
-
-def ensure_env_file() -> None:
-    env_path = PROJECT_ROOT / ".env"
-    example_path = PROJECT_ROOT / ".env.example"
-    if env_path.exists():
-        return
-    if not example_path.exists():
-        env_path.write_text(
-            f"INTERNAL_JWT_SECRET={secrets.token_urlsafe(48)}\n", encoding="utf-8"
-        )
-        return
-
-    content = example_path.read_text(encoding="utf-8")
-    content = re.sub(
-        r"^INTERNAL_JWT_SECRET=.*$",
-        f"INTERNAL_JWT_SECRET={secrets.token_urlsafe(48)}",
-        content,
-        flags=re.MULTILINE,
-    )
-    env_path.write_text(content, encoding="utf-8")
-    print("Fichier .env créé avec un secret interne aléatoire.")
+from scripts.serve import ensure_env_file, service_endpoints  # noqa: E402
 
 
 def _pump_output(stream, prefix: str) -> None:
@@ -67,15 +45,7 @@ def main() -> None:
     if requests_db.count_users(settings) == 0:
         seed(settings)
 
-    services = [
-        ("requests", "service_requests.main:create_app", settings.requests_port),
-        ("documents", "service_documents.main:create_app", settings.documents_port),
-        (
-            "notifications",
-            "service_notifications.main:create_app",
-            settings.notifications_port,
-        ),
-    ]
+    services = service_endpoints(settings)
 
     environment = os.environ.copy()
     environment["PYTHONPATH"] = str(PROJECT_ROOT)
