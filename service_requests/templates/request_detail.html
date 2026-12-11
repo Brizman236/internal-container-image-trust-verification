@@ -1,0 +1,48 @@
+{% extends "base.html" %}
+{% block title %}Détail de la demande{% endblock %}
+{% block scripts %}<script src="/static/js/request_detail.js" defer></script>{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <p class="eyebrow">Dossier</p>
+    <h1 id="detail-title">Chargement…</h1>
+    <p class="muted" id="detail-subtitle"></p>
+  </div>
+  <a class="btn btn-ghost" href="/requests">Retour à mes demandes</a>
+</section>
+
+<div id="detail-error" class="alert alert-error hidden" role="alert"></div>
+
+<section id="request-detail" class="panel" data-request-id="{{ request_id }}">
+  <dl class="detail-grid">
+    <div>
+      <dt>Type</dt>
+      <dd id="detail-type">—</dd>
+    </div>
+    <div>
+      <dt>Statut</dt>
+      <dd id="detail-status">—</dd>
+    </div>
+    <div>
+      <dt>Créée le</dt>
+      <dd id="detail-created">—</dd>
+    </div>
+    <div>
+      <dt>Dernière mise à jour</dt>
+      <dd id="detail-updated">—</dd>
+    </div>
+  </dl>
+
+  <div class="detail-description">
+    <h2>Description</h2>
+    <p id="detail-description">—</p>
+  </div>
+
+  <div class="status-actions">
+    <h2>Faire évoluer le statut</h2>
+    <p class="muted">Pour cette démonstration, le propriétaire de la demande peut simuler le traitement.</p>
+    <div id="status-actions" class="button-row"></div>
+  </div>
+</section>
+{% endblock %}

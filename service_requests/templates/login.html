@@ -1,0 +1,37 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Connexion · Services administratifs</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+  <script src="/static/js/api.js" defer></script>
+  <script src="/static/js/login.js" defer></script>
+</head>
+<body class="auth-body">
+  <main class="auth-card">
+    <div class="auth-brand">
+      <span class="brand-mark">SA</span>
+      <div>
+        <h1>Services administratifs</h1>
+        <p class="subtitle">Accédez à votre espace personnel</p>
+      </div>
+    </div>
+
+    <form id="login-form" novalidate>
+      <div class="field">
+        <label for="username">Identifiant</label>
+        <input id="username" name="username" type="text" autocomplete="username" required>
+      </div>
+      <div class="field">
+        <label for="password">Mot de passe</label>
+        <input id="password" name="password" type="password" autocomplete="current-password" required>
+      </div>
+      <button id="login-button" class="btn btn-primary btn-block" type="submit">Se connecter</button>
+      <div id="login-error" class="alert alert-error hidden" role="alert"></div>
+    </form>
+
+    <p class="auth-note">Application expérimentale — données fictives uniquement.</p>
+  </main>
+</body>
+</html>

@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+{% block title %}Nouvelle demande{% endblock %}
+{% block scripts %}<script src="/static/js/request_new.js" defer></script>{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <p class="eyebrow">Démarche</p>
+    <h1>Nouvelle demande</h1>
+    <p class="muted">Décrivez votre demande. Un accusé sera ajouté à vos notifications.</p>
+  </div>
+  <a class="btn btn-ghost" href="/requests">Retour à mes demandes</a>
+</section>
+
+<section class="panel panel-narrow">
+  <form id="request-form" novalidate>
+    <div class="field">
+      <label for="title">Titre de la demande</label>
+      <input id="title" name="title" type="text" minlength="3" maxlength="120" required>
+      <p class="hint">Entre 3 et 120 caractères.</p>
+    </div>
+
+    <div class="field">
+      <label for="type">Type de demande</label>
+      <select id="type" name="type" required>
+        {% for value, label in request_types.items() %}
+        <option value="{{ value }}">{{ label }}</option>
+        {% endfor %}
+      </select>
+    </div>
+
+    <div class="field">
+      <label for="description">Description</label>
+      <textarea id="description" name="description" rows="6" minlength="10" maxlength="5000" required></textarea>
+      <p class="hint">Entre 10 et 5 000 caractères.</p>
+    </div>
+
+    <div id="request-error" class="alert alert-error hidden" role="alert"></div>
+    <div class="form-actions">
+      <button id="request-submit" class="btn btn-primary" type="submit">Soumettre la demande</button>
+    </div>
+  </form>
+</section>
+{% endblock %}

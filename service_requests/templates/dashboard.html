@@ -1,0 +1,58 @@
+{% extends "base.html" %}
+{% block title %}Tableau de bord{% endblock %}
+{% block scripts %}<script src="/static/js/dashboard.js" defer></script>{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <p class="eyebrow">Espace personnel</p>
+    <h1>Bonjour, {{ user["display_name"] }}</h1>
+    <p class="muted">Retrouvez ici l'état de vos démarches administratives.</p>
+  </div>
+  <a class="btn btn-primary" href="/requests/new">Nouvelle demande</a>
+</section>
+
+<section class="stats-grid" aria-label="Synthèse des demandes">
+  <article class="stat-card">
+    <span class="stat-label">Soumises</span>
+    <strong id="count-submitted" class="stat-value">—</strong>
+  </article>
+  <article class="stat-card">
+    <span class="stat-label">En cours</span>
+    <strong id="count-in_progress" class="stat-value">—</strong>
+  </article>
+  <article class="stat-card">
+    <span class="stat-label">Traitées</span>
+    <strong id="count-processed" class="stat-value">—</strong>
+  </article>
+  <article class="stat-card">
+    <span class="stat-label">Rejetées</span>
+    <strong id="count-rejected" class="stat-value">—</strong>
+  </article>
+</section>
+
+<section class="panel">
+  <div class="panel-header">
+    <h2>Notifications récentes</h2>
+    <a href="/notifications">Tout voir</a>
+  </div>
+  <div id="recent-notifications" class="notification-list">
+    <p class="muted">Chargement…</p>
+  </div>
+</section>
+
+<section class="quick-links">
+  <a class="quick-link" href="/requests">
+    <strong>Mes demandes</strong>
+    <span>Consulter et suivre mes démarches</span>
+  </a>
+  <a class="quick-link" href="/documents">
+    <strong>Mes documents</strong>
+    <span>Déposer et télécharger mes pièces</span>
+  </a>
+  <a class="quick-link" href="/notifications">
+    <strong>Mes notifications</strong>
+    <span>Suivre les événements de mon dossier</span>
+  </a>
+</section>
+{% endblock %}

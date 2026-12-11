@@ -1,0 +1,1 @@
+"""Service de notifications locales."""

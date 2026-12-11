@@ -1,0 +1,36 @@
+<!doctype html>
+<html lang="fr">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="csrf-token" content="{{ csrf_token }}">
+  <title>{% block title %}Accueil{% endblock %} · Services administratifs</title>
+  <link rel="stylesheet" href="/static/css/styles.css">
+  <script src="/static/js/api.js" defer></script>
+  <script src="/static/js/common.js" defer></script>
+  {% block scripts %}{% endblock %}
+</head>
+<body>
+  <header class="topbar">
+    <a class="brand" href="/">
+      <span class="brand-mark">SA</span>
+      <span>Services administratifs</span>
+    </a>
+    <nav class="main-nav" aria-label="Navigation principale">
+      <a href="/" class="{{ 'active' if active == 'dashboard' else '' }}">Tableau de bord</a>
+      <a href="/requests" class="{{ 'active' if active == 'requests' else '' }}">Mes demandes</a>
+      <a href="/requests/new" class="{{ 'active' if active == 'new_request' else '' }}">Nouvelle demande</a>
+      <a href="/documents" class="{{ 'active' if active == 'documents' else '' }}">Mes documents</a>
+      <a href="/notifications" class="{{ 'active' if active == 'notifications' else '' }}">Mes notifications</a>
+    </nav>
+    <div class="user-menu">
+      <span class="user-name">{{ user["display_name"] }}</span>
+      <button id="logout-button" class="btn btn-ghost" type="button">Déconnexion</button>
+    </div>
+  </header>
+
+  <main class="container">
+    {% block content %}{% endblock %}
+  </main>
+</body>
+</html>

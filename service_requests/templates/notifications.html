@@ -1,0 +1,20 @@
+{% extends "base.html" %}
+{% block title %}Mes notifications{% endblock %}
+{% block scripts %}<script src="/static/js/notifications.js" defer></script>{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <p class="eyebrow">Suivi</p>
+    <h1>Mes notifications</h1>
+    <p class="muted">Les événements liés à vos demandes et à vos documents.</p>
+  </div>
+</section>
+
+<section class="panel">
+  <div id="notifications-error" class="alert alert-error hidden" role="alert"></div>
+  <div id="notifications-list" class="notification-list">
+    <p class="muted">Chargement…</p>
+  </div>
+</section>
+{% endblock %}

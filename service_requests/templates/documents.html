@@ -1,0 +1,54 @@
+{% extends "base.html" %}
+{% block title %}Mes documents{% endblock %}
+{% block scripts %}<script src="/static/js/documents.js" defer></script>{% endblock %}
+
+{% block content %}
+<section class="page-header">
+  <div>
+    <p class="eyebrow">Pièces justificatives</p>
+    <h1>Mes documents</h1>
+    <p class="muted">Déposez et téléchargez vos documents de démonstration.</p>
+  </div>
+</section>
+
+<section class="panel panel-narrow">
+  <h2>Déposer un document</h2>
+  <form id="upload-form" novalidate>
+    <div class="field">
+      <label for="file">Fichier</label>
+      <input id="file" name="file" type="file" accept=".pdf,.png,.jpg,.jpeg,.txt" required>
+      <p class="hint">
+        Formats : {{ allowed_extensions | join(", ") }}. Taille maximale : {{ max_upload_mb }} Mo.
+      </p>
+    </div>
+    <div id="upload-error" class="alert alert-error hidden" role="alert"></div>
+    <div id="upload-success" class="alert alert-success hidden" role="status"></div>
+    <div class="form-actions">
+      <button id="upload-button" class="btn btn-primary" type="submit">Déposer</button>
+    </div>
+  </form>
+</section>
+
+<section class="panel">
+  <div class="panel-header">
+    <h2>Documents déposés</h2>
+  </div>
+  <div id="documents-error" class="alert alert-error hidden" role="alert"></div>
+  <div class="table-wrap">
+    <table>
+      <thead>
+        <tr>
+          <th>Nom</th>
+          <th>Type</th>
+          <th>Taille</th>
+          <th>Déposé le</th>
+          <th></th>
+        </tr>
+      </thead>
+      <tbody id="documents-body">
+        <tr><td colspan="5" class="muted">Chargement…</td></tr>
+      </tbody>
+    </table>
+  </div>
+</section>
+{% endblock %}
