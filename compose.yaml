@@ -1,0 +1,90 @@
+services:
+  init-volume:
+    image: busybox:1.36
+    user: root
+    volumes:
+      - lab1-data:/app/data
+    command: >
+      sh -c "mkdir -p /app/data/uploads &&
+             chown -R 1000:1000 /app/data &&
+             chmod 775 /app/data /app/data/uploads"
+  bootstrap: 
+    build:
+      context: .
+      target: bootstrap
+    env_file:
+      - .env
+    environment:
+      - DATABASE_PATH=/app/data/lab1.db
+    volumes:
+      - lab1-data:/app/data
+    depends_on:
+      - init-volume
+
+  requests:
+    build:
+      context: .
+      target: requests
+    env_file:
+      - .env
+    environment:
+      - DATABASE_PATH=/app/data/lab1.db
+      - UPLOAD_DIR=/app/data/uploads
+      - SERVICE_HOST=0.0.0.0
+      - DOCUMENTS_SERVICE_URL=http://documents:8002
+      - NOTIFICATIONS_SERVICE_URL=http://notifications:8003
+    volumes:
+      - lab1-data:/app/data
+    ports:
+      - 8001:8001
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      interval: 10s
+      timeout: 30s
+      retries: 5
+      start_period: 5s
+  
+  documents:
+    build:
+      context: .
+      dockerfile: Dockerfile
+      target: documents
+    env_file: .env
+    environment:
+      - DATABASE_PATH=/app/data/lab1.db
+      - UPLOAD_DIR=/app/data/uploads
+      - SERVICE_HOST=0.0.0.0
+      - NOTIFICATIONS_SERVICE_URL=http://notifications:8003
+    volumes:
+      - lab1-data:/app/data    
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      interval: 10s
+      timeout: 30s
+      retries: 5
+      start_period: 5s
+      
+  notifications:
+    build:
+      context: .
+      target: notifications
+    env_file:
+      - .env
+    environment:
+      - DATABASE_PATH=/app/data/lab1.db
+      - UPLOAD_DIR=/app/data/uploads
+      - SERVICE_HOST=0.0.0.0
+    volumes:
+      - lab1-data:/app/data
+    depends_on:
+      bootstrap:
+        condition: service_completed_successfully
+volumes:
+  lab1-data:
+    
