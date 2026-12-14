@@ -76,6 +76,23 @@ réutiliser hors de cette démonstration.
 L'ordre de démarrage n'a pas d'importance : les clients HTTP sont créés au
 démarrage mais les appels ne sont effectués qu'à la demande.
 
+### Conteneurs
+
+`compose.yaml` injecte `.env` via `env_file` puis force les valeurs propres aux
+conteneurs dans `environment` (prioritaire sur `.env`) :
+
+| Variable | Valeur dans les conteneurs |
+|---|---|
+| `DATABASE_PATH` | `/app/data/lab1.db` |
+| `UPLOAD_DIR` | `/app/data/uploads` |
+| `SERVICE_HOST` | `0.0.0.0` |
+| `DOCUMENTS_SERVICE_URL` | `http://documents:8002` |
+| `NOTIFICATIONS_SERVICE_URL` | `http://notifications:8003` |
+
+`127.0.0.1` désigne le conteneur lui-même : il ne faut pas l'utiliser pour joindre
+un autre service. Les services se résolvent par leur nom Compose. Le `.env` local
+garde les chemins relatifs et les URLs `127.0.0.1` pour le mode Python direct.
+
 ### Documents
 
 | Variable                     | Défaut                | Description                                       |

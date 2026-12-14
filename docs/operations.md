@@ -1,8 +1,8 @@
 # Exploitation locale
 
 Cette page décrit comment installer, démarrer, vérifier, sauvegarder et dépanner
-l'application. Elle ne couvre volontairement pas Docker ni le déploiement en
-production : ces sujets appartiennent à la phase suivante du Lab 1.
+l'application en local ou avec Docker Compose. Le déploiement en production
+(reverse proxy, TLS, orchestration) reste hors périmètre.
 
 ## Installation
 
@@ -251,27 +251,68 @@ les notifications manquées (pas de file d'attente).
 - Les sessions expirées sont supprimées à la présentation du cookie ; il n'y a pas
   de tâche périodique de nettoyage.
 
-## Conteneurisation (cible)
+## Conteneurisation
 
-La cible est documentée dans [`containerization.md`](containerization.md) :
-SQLite conservée, un volume Docker nommé `lab1-data` partagé par les trois
-services sur un seul hôte, et un service one-shot `bootstrap` qui initialise les
-schémas puis exécute le seed de démonstration. **Aucun Dockerfile ni fichier
-Compose n'existe encore.**
+Le mode conteneurisé est défini par `Dockerfile` et `compose.yaml` ; le modèle et
+les contraintes sont détaillés dans [`containerization.md`](containerization.md).
 
-En environnement conteneurisé, les procédures de cette page changent sur deux
-points :
+### Construire et démarrer
 
-- la base et les uploads ne sont plus dans `data/` sur l'hôte mais dans le volume
-  nommé ; la sauvegarde doit utiliser l'API `sqlite3.Connection.backup` depuis un
-  conteneur, puis sauvegarder le répertoire des uploads du volume ;
-- la réinitialisation passe par la suppression explicite du volume ou par un
-  conteneur one-shot. `docker compose down -v` détruit les données et ne doit
-  jamais être utilisé sans sauvegarde. Au démarrage suivant, le bootstrap recrée
-  le schéma et les données de démonstration.
+```bash
+cp .env.example .env      # si absent ; INTERNAL_JWT_SECRET obligatoire
+docker compose up -d --build
+```
 
-Les commandes de démarrage, de sauvegarde et de restauration conteneurisées seront
-ajoutées avec les Dockerfiles et le fichier Compose.
+Ordre d'exécution :
+
+1. `init-volume` (busybox, root) crée `/app/data/uploads` et applique
+   `1000:1000` / `775` au volume `lab1-data` ;
+2. `bootstrap` exécute `python -m scripts.init_db` puis `python -m scripts.seed` ;
+3. `requests`, `documents` et `notifications` démarrent.
+
+Interface : <http://127.0.0.1:8001/login>. Seul le port `8001` est publié.
+
+### État, journaux, arrêt
+
+```bash
+docker compose ps
+docker compose logs -f requests
+docker compose down        # arrêt, volume conservé
+docker compose down -v     # destruction du volume et des données
+```
+
+`bootstrap` est rejoué à chaque `up` ; le seed est idempotent et ne fait rien si
+les utilisateurs existent.
+
+### Vérification
+
+```bash
+curl -s http://127.0.0.1:8001/health
+docker compose exec requests python -c \
+  "import urllib.request; print(urllib.request.urlopen('http://documents:8002/health').read().decode())"
+```
+
+`docker compose ps` doit afficher `healthy` pour les trois services. Les
+healthchecks utilisent Python (`urllib`), car l'image `python:3.11-slim` ne
+contient pas `curl`.
+
+### Données et sauvegarde
+
+- La base et les uploads sont dans le volume `lab1-data`, aux chemins
+  `/app/data/lab1.db` et `/app/data/uploads`.
+- Une copie brute du fichier pendant une écriture est incohérente avec WAL :
+  utiliser l'API `sqlite3.Connection.backup` depuis un conteneur qui monte le
+  volume, puis sauvegarder `uploads/`.
+- `docker compose down -v` détruit les données sans confirmation : sauvegarder
+  avant.
+- Réinitialisation : supprimer le volume, puis relancer le bootstrap ; le schéma
+  et les données de démonstration sont recréés.
+
+### Permissions
+
+Le volume nommé est créé avec `root` comme propriétaire. `init-volume` le rend
+inscriptible par l'UID/GID 1000 (`appuser`) avant le bootstrap. Si l'UID/GID de
+l'image change, mettre à jour `init-volume` en conséquence.
 
 ## Ce qui n'est pas couvert
 
@@ -280,6 +321,7 @@ ajoutées avec les Dockerfiles et le fichier Compose.
 - Rotation des secrets et révocation globale des sessions.
 - Sauvegardes planifiées, métriques, traces distribuées.
 - Durcissement système et pare-feu.
-- Implémentation de la conteneurisation (décision documentée, fichiers absents).
+- Orchestration multi-hôte, secrets Docker/Swarm, CI/CD et chaîne de confiance des
+  images (signature, provenance, SBOM, analyse de vulnérabilités).
 
 Ces points seront traités avec l'image et la chaîne de confiance du Lab 1.

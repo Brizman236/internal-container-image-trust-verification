@@ -259,10 +259,11 @@ complet, chiffrement au repos.
 
 Aucune dépendance frontend, aucun gestionnaire de paquets JavaScript.
 
-## Conteneurisation cible
+## Conteneurisation
 
-La conteneurisation est **décidée mais pas encore implémentée** : aucun Dockerfile
-ni fichier Compose n'existe à ce stade.
+La conteneurisation **locale est implémentée** : `Dockerfile` multi-cibles
+(`base`, `bootstrap`, `requests`, `documents`, `notifications`), `compose.yaml`
+et `.dockerignore`. Aucun pipeline CI/CD ni outil de confiance n'est encore présent.
 
 Le modèle retenu conserve SQLite et partage un **volume Docker nommé** entre les
 trois services, sur un seul hôte Docker :
@@ -273,9 +274,12 @@ trois services, sur un seul hôte Docker :
 - service one-shot `bootstrap` qui crée les schémas puis exécute le seed de
   démonstration avant le démarrage des applications ; le seed est idempotent et
   sans drapeau ;
+- service `init-volume` (busybox) qui applique `1000:1000` et `chmod 775` au volume
+  avant le bootstrap ; les autres services tournent en `appuser` ;
 - seul `requests` publie un port ; les services internes restent sur le réseau
   Compose ;
-- images sans état, sans base, sans fichiers et sans secret.
+- images sans état, sans base, sans fichiers et sans secret ;
+- healthchecks Compose basés sur Python (`urllib`), sans `curl` dans l'image.
 
 Ce choix préserve le code d'accès aux données et la base SQLite partagée. Il impose
 en contrepartie un déploiement **mono-hôte**, un volume local compatible avec les

@@ -1,15 +1,16 @@
 # AGENTS.md
 
-## Current state (2026-12-11)
-- `Source Code/` contains the Lab 1 demo application: three FastAPI services, a Jinja2 web UI, SQLite storage, tests, and documentation. It is a Git repository.
-- **No Dockerfile, no `docker-compose.yml`, no CI/CD, and no image trust tooling exist yet.** Those belong to the next phase of Lab 1; do not assume they exist.
-- Containerization model is decided and documented in `docs/containerization.md`: keep SQLite, share one named Docker volume across the three services, single-host Docker Compose, and one one-shot `bootstrap` (schema + idempotent demo seed, no flag). Implementation files are still absent.
+## Current state (2026-12-14)
+- `Source Code/` contains the Lab 1 demo application: three FastAPI services, a Jinja2 web UI, SQLite storage, tests, documentation, and a local Docker Compose setup. It is a Git repository.
+- **Docker runs locally: `Dockerfile` (multi-target), `compose.yaml`, `.dockerignore`. Still no CI/CD and no image trust tooling (signature, provenance, SBOM, vulnerability scan).** Those belong to the next phase of Lab 1.
+- Containerization follows `docs/containerization.md`: keep SQLite, share one named Docker volume (`lab1-data`) across the three services, single-host Docker Compose, one `init-volume` service (busybox, root) that sets UID/GID 1000 permissions, and one one-shot `bootstrap` (schema + idempotent demo seed, no flag).
 - Runtime is local Python 3.11 + SQLite, driven by a `Makefile`. Verified commands:
   - Setup: `make install` (creates `.venv`, installs `requirements-dev.txt`)
   - Run all: `make dev` (= `python -m scripts.dev`)
   - Run one service: `make requests`, `make documents`, `make notifications` (= `python -m scripts.serve <name>`); `--reload` is supported for development
   - Tests: `make test` (35 tests); lint: `make lint`; both: `make check`
   - Init/seed/reset: `make init`, `make seed`, `make reset` (`reset` asks for `RESET`; `python -m scripts.reset_data --yes` skips confirmation)
+  - Docker: `docker compose up -d --build`, `docker compose ps`, `docker compose logs -f <service>`, `docker compose down` / `down -v` (destructive); healthchecks are Python-based because `python:3.11-slim` has no `curl`
 - Authoritative requirements are three French PDFs in `../Cahier de charges/`:
   - `Document de cadrage global.pdf` — initiative context.
   - `Document de cadrage - Internal Container Image Trust Verification.pdf` — active project.
@@ -21,7 +22,7 @@
 - Decisions are accepted / rejected / pending based on a common trust policy; critical and high vulnerabilities block automatically.
 - Candidate tools: Sigstore/Cosign, SLSA/in-toto, SPDX/CycloneDX, vulnerability scanner TBD. Final choices are intentionally open.
 - Do not build custom vulnerability scanners, SBOM generators, signing systems, or a CI/CD platform; integrate existing tools.
-- The final lab targets local Docker + Docker Compose. The demo app currently runs directly on Python; the containerization model is decided (see `docs/containerization.md`), but Dockerfiles and Compose are not written yet.
+- The final lab targets local Docker + Docker Compose. The demo app runs both directly on Python and via Compose; Dockerfiles and Compose exist (see `docs/containerization.md`).
 - External-supplier image verification is out of scope for Lab 1; do not mix in the deferred External project.
 
 ## Implemented architecture
@@ -38,8 +39,8 @@
 - Code and business codes are English; UI and docs are French.
 
 ## Open decisions / next steps
-- Containerization model is decided (shared named volume for SQLite, one unflagged one-shot bootstrap); Dockerfiles, Compose file, and CI/CD pipelines are not created yet.
-- Before implementing the automatic bootstrap, make `scripts.seed` atomic or resumable so a partial failure cannot leave a half-seeded database.
-- Proof formats (signature, provenance, SBOM, vulnerability report) and the trust policy remain open until the image-trust phase.
+- Local containerization is implemented (shared named volume for SQLite, `init-volume` permissions, one unflagged one-shot bootstrap). CI/CD pipelines and image trust tooling are still absent.
+- Before relying on the automatic bootstrap in non-demo environments, make `scripts.seed` atomic or resumable so a partial failure cannot leave a half-seeded database.
+- Pin images by digest and add signature, provenance, SBOM, and vulnerability scanning in the next phase; the trust policy and proof formats remain open.
 - No roles/admin workflow, no pagination, no rate limiting, no TLS; these are documented demo limitations, not accidental gaps.
-- If the app changes, keep `README.md`, `docs/*.md`, and this file in sync with verified commands and behavior.
+- If the app changes, keep `README.md`, `docs/*.md`, this file, and the Docker files in sync with verified commands and behavior.

@@ -8,7 +8,7 @@ services:
       sh -c "mkdir -p /app/data/uploads &&
              chown -R 1000:1000 /app/data &&
              chmod 775 /app/data /app/data/uploads"
-  bootstrap: 
+  bootstrap:
     build:
       context: .
       target: bootstrap
@@ -16,10 +16,13 @@ services:
       - .env
     environment:
       - DATABASE_PATH=/app/data/lab1.db
+      - UPLOAD_DIR=/app/data/uploads
+      - SERVICE_HOST=0.0.0.0
     volumes:
       - lab1-data:/app/data
     depends_on:
-      - init-volume
+      init-volume:
+        condition: service_completed_successfully
 
   requests:
     build:
@@ -36,17 +39,17 @@ services:
     volumes:
       - lab1-data:/app/data
     ports:
-      - 8001:8001
+      - "8001:8001"
     depends_on:
       bootstrap:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8001/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8001/health', timeout=3)"]
       interval: 10s
-      timeout: 30s
+      timeout: 5s
       retries: 5
       start_period: 5s
-  
+
   documents:
     build:
       context: .
@@ -59,17 +62,17 @@ services:
       - SERVICE_HOST=0.0.0.0
       - NOTIFICATIONS_SERVICE_URL=http://notifications:8003
     volumes:
-      - lab1-data:/app/data    
+      - lab1-data:/app/data
     depends_on:
       bootstrap:
         condition: service_completed_successfully
     healthcheck:
-      test: ["CMD", "curl", "-f", "http://localhost:8002/health"]
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8002/health', timeout=3)"]
       interval: 10s
-      timeout: 30s
+      timeout: 5s
       retries: 5
       start_period: 5s
-      
+
   notifications:
     build:
       context: .
@@ -85,6 +88,11 @@ services:
     depends_on:
       bootstrap:
         condition: service_completed_successfully
+    healthcheck:
+      test: ["CMD", "python", "-c", "import urllib.request; urllib.request.urlopen('http://localhost:8003/health', timeout=3)"]
+      interval: 10s
+      timeout: 5s
+      retries: 5
+      start_period: 5s
 volumes:
   lab1-data:
-    

@@ -5,17 +5,16 @@ Image Trust Verification** (Lab 1). Elle simule un service public fictif permett
 à des usagers de déposer des demandes, de joindre des documents et de consulter
 leurs notifications.
 
-> **Périmètre.** Ce dépôt contient uniquement l'application de démonstration.
-> Il ne contient volontairement ni Dockerfile, ni `docker-compose.yml`, ni pipeline
-> CI/CD, ni signature d'images, ni provenance, ni SBOM, ni analyse de
-> vulnérabilités. Ces éléments relèvent de la phase suivante du Lab 1 et seront
-> ajoutés autour de cette application.
+> **Périmètre.** Ce dépôt contient l'application de démonstration et son
+> environnement Docker Compose local. Il ne contient pas encore de pipeline CI/CD,
+> ni signature d'images, ni provenance, ni SBOM, ni analyse de vulnérabilités. Ces
+> éléments relèvent de la phase suivante du Lab 1 et seront ajoutés autour de cette
+> application.
 >
-> La cible de conteneurisation est déjà documentée dans
-> [`docs/containerization.md`](docs/containerization.md) : SQLite conservée avec un
-> volume Docker nommé partagé, sur un seul hôte, et un one-shot `bootstrap` qui
-> initialise le schéma puis le seed de démonstration. Aucun fichier Docker ou
-> Compose n'est encore présent.
+> La conteneurisation est implémentée dans `Dockerfile` et `compose.yaml` :
+> SQLite conservée sur un volume Docker nommé partagé, sur un seul hôte, avec un
+> one-shot `bootstrap` qui initialise le schéma puis le seed de démonstration. Voir
+> [`docs/containerization.md`](docs/containerization.md).
 
 ## Sommaire
 
@@ -23,6 +22,7 @@ leurs notifications.
 - [Architecture en un coup d'œil](#architecture-en-un-coup-dœil)
 - [Prérequis](#prérequis)
 - [Démarrage rapide](#démarrage-rapide)
+- [Avec Docker Compose](#avec-docker-compose)
 - [Comptes de démonstration](#comptes-de-démonstration)
 - [Lancer les services séparément](#lancer-les-services-séparément)
 - [Tests et qualité](#tests-et-qualité)
@@ -72,7 +72,7 @@ Détails complets : [`docs/architecture.md`](docs/architecture.md).
 - Python **3.11** (testé avec 3.11.18).
 - SQLite fourni avec Python.
 - Aucun serveur externe, aucune base de données à installer.
-- Docker n'est pas utilisé.
+- Docker et Docker Compose sont nécessaires uniquement pour le mode conteneurisé.
 
 ## Démarrage rapide
 
@@ -118,6 +118,32 @@ Toutes les commandes passent par le `Makefile` ; `make` seul affiche l'aide.
 
 Les commandes équivalentes sans Make restent disponibles : `python -m scripts.dev`,
 `python -m scripts.serve <service>`, `python -m scripts.init_db`, etc.
+
+## Avec Docker Compose
+
+Le mode conteneurisé est défini par `Dockerfile` (image multi-cibles) et
+`compose.yaml`.
+
+```bash
+cp .env.example .env   # si absent ; renseigner INTERNAL_JWT_SECRET
+docker compose up -d --build
+```
+
+La commande construit les images, prépare le volume `lab1-data`, exécute le
+bootstrap (schéma + seed idempotent) puis démarre `requests`, `documents` et
+`notifications`. Interface : <http://127.0.0.1:8001/login>.
+
+```bash
+docker compose ps                  # état et healthchecks
+docker compose logs -f requests    # journaux
+docker compose down                # arrêt, volume conservé
+docker compose down -v             # destruction du volume (données perdues)
+```
+
+Seul le port `8001` est publié ; les services internes communiquent par les noms
+DNS Compose (`documents:8002`, `notifications:8003`). Les commandes de service
+sont les mêmes que localement (`python -m scripts.serve <service>`). Détails :
+[`docs/containerization.md`](docs/containerization.md).
 
 ## Comptes de démonstration
 
@@ -197,6 +223,9 @@ données de démonstration.
 ├── AGENTS.md                    # consignes et état du dépôt
 ├── README.md
 ├── Makefile                     # commandes locales (make help)
+├── Dockerfile                   # image multi-cibles (base, bootstrap, services)
+├── compose.yaml                 # services locaux, volume et healthchecks
+├── .dockerignore                # exclusions du contexte de build
 ├── pyproject.toml               # configuration pytest et ruff
 ├── requirements.txt
 ├── requirements-dev.txt
@@ -218,9 +247,9 @@ données de démonstration.
 - [`docs/api.md`](docs/api.md) — contrats HTTP exposés et codes d'erreur.
 - [`docs/configuration.md`](docs/configuration.md) — variables d'environnement et
   chemins.
-- [`docs/containerization.md`](docs/containerization.md) — décision de
-  conteneurisation, volume Docker partagé pour SQLite, bootstrap one-shot
-  (schéma + seed), contraintes et alternatives.
+- [`docs/containerization.md`](docs/containerization.md) — implémentation Docker :
+  volume partagé pour SQLite, bootstrap one-shot (schéma + seed), contraintes et
+  alternatives.
 - [`docs/operations.md`](docs/operations.md) — démarrage, sauvegarde, dépannage.
 
 ## Limites connues
@@ -233,9 +262,11 @@ données de démonstration.
 - Les notifications sont **best-effort** : si le service est indisponible,
   l'opération métier principale réussit quand même et l'échec est journalisé.
 - Une seule base SQLite partagée, sans réplication ni haute disponibilité.
-- La conteneurisation est **documentée mais non implémentée** : aucun Dockerfile
-  ni fichier Compose n'existe encore. La cible retenue est un volume Docker nommé
-  partagé, un bootstrap one-shot (schéma + seed idempotent) et un seul hôte.
+- La conteneurisation **locale** est implémentée (`Dockerfile`, `compose.yaml`) :
+  volume Docker nommé partagé, bootstrap one-shot (schéma + seed idempotent), un
+  seul hôte. Le seed n'est pas encore transactionnel et les images ne sont ni
+  épinglées par digest, ni signées, ni analysées : c'est l'objet de la phase
+  suivante.
 - Pas de chiffrement au repos, pas de rotation de secret, pas de limitation de
   débit (rate limiting).
 - L'interface et la documentation sont en français ; le code, les identifiants et
