@@ -241,7 +241,7 @@ complet, chiffrement au repos.
 
 | Sujet              | Choix                        | Raison                                                       |
 |--------------------|------------------------------|--------------------------------------------------------------|
-| Framework          | FastAPI                      | exigé par le cahier des charges, OpenAPI natif               |
+| Framework          | FastAPI                      | exigé par le périmètre du Lab, OpenAPI natif                |
 | Accès base         | `sqlite3` brut + WAL         | pas d'ORM, comportement explicite et léger                    |
 | Templates          | Jinja2                       | intégré à FastAPI, rendu serveur simple                       |
 | Frontend           | HTML/CSS/JS natif            | exigé, aucune chaîne de build                                 |

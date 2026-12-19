@@ -4,12 +4,23 @@ __pycache__/
 .venv/
 .pytest_cache/
 .ruff_cache/
+.mypy_cache/
+*.egg-info/
 .coverage
 htmlcov/
 
 # Configuration locale et secrets
 .env
+.env.*
+!.env.example
 *.local
+
+# Clés privées et matériel de signature
+cosign.key
+*.key
+*.pem
+*.p12
+*.pfx
 
 # Données de démonstration
 data/
@@ -17,8 +28,22 @@ data/
 *.db-wal
 *.db-shm
 
-# Logs et divers
+# Artefacts locaux et résultats générés du Lab
+.lab-artifacts/
+trivy-debug.log
+vulnerability-report.json
+vulnerability-predicate.json
+recovered-attestation.json
+recovered-vulnerability-predicate.json
+verified-attestation.json
+
+# Logs et fichiers temporaires
 *.log
+*.tmp
+*.temp
+*.bak
+*.swp
+*~
 .DS_Store
 
 .vscode/

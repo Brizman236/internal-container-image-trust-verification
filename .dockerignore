@@ -1,4 +1,7 @@
 .env
+.lab-artifacts/
+experiments/
+security/
 data/
 .venv/
 .git/

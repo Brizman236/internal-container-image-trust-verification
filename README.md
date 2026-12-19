@@ -5,21 +5,34 @@ Image Trust Verification** (Lab 1). Elle simule un service public fictif permett
 à des usagers de déposer des demandes, de joindre des documents et de consulter
 leurs notifications.
 
-> **Périmètre.** Ce dépôt contient l'application de démonstration et son
-> environnement Docker Compose local. Il ne contient pas encore de pipeline CI/CD,
-> ni signature d'images, ni provenance, ni SBOM, ni analyse de vulnérabilités. Ces
-> éléments relèvent de la phase suivante du Lab 1 et seront ajoutés autour de cette
-> application.
+> **Périmètre et statut.** Le dépôt réunit quatre niveaux distincts :
 >
-> La conteneurisation est implémentée dans `Dockerfile` et `compose.yaml` :
-> SQLite conservée sur un volume Docker nommé partagé, sur un seul hôte, avec un
-> one-shot `bootstrap` qui initialise le schéma puis le seed de démonstration. Voir
+> - **l'application de démonstration** (trois services FastAPI, SQLite, interface
+>   web) et son environnement Docker Compose local, implémentés et testés
+>   localement ;
+> - **l'architecture de référence et les décisions** du mécanisme de vérification
+>   de confiance, documentées dans [`docs/architecture/`](docs/architecture/README.md) ;
+> - des **ressources de sécurité expérimentales** dans
+>   [`security/`](security/README.md) et [`experiments/`](experiments/README.md)
+>   (scripts locaux, clé publique expérimentale, petits exemples de résultats),
+>   qui ne constituent **pas** un pipeline CI/CD ;
+> - la **future conception et implémentation des pipelines CI/CD**, à documenter
+>   dans [`docs/pipelines/`](docs/pipelines/README.md) : **aucun pipeline n'est
+>   encore implémenté**.
+>
+> La cible sépare la chaîne CI (production des images et des preuves) de la
+> chaîne CD (récupération, vérification indépendante et décision `ACCEPTÉE` ou
+> `REFUSÉE`), sans déploiement. La conteneurisation locale est implémentée dans
+> `Dockerfile` et `compose.yaml` : SQLite conservée sur un volume Docker nommé
+> partagé, sur un seul hôte, avec un one-shot `bootstrap` qui initialise le
+> schéma puis le seed de démonstration. Voir
 > [`docs/containerization.md`](docs/containerization.md).
 
 ## Sommaire
 
 - [Fonctionnalités](#fonctionnalités)
 - [Architecture en un coup d'œil](#architecture-en-un-coup-dœil)
+- [Organisation et statut des travaux](#organisation-et-statut-des-travaux)
 - [Prérequis](#prérequis)
 - [Démarrage rapide](#démarrage-rapide)
 - [Avec Docker Compose](#avec-docker-compose)
@@ -66,6 +79,44 @@ Le navigateur ne contacte jamais directement les services `documents` ou
 appels avec un JWT interne court qui transporte l'identité (`sub`).
 
 Détails complets : [`docs/architecture.md`](docs/architecture.md).
+
+## Organisation et statut des travaux
+
+Le dépôt distingue quatre niveaux qu'il ne faut pas confondre :
+
+| Niveau | Emplacements principaux | Statut | Rôle |
+|---|---|---|---|
+| **Application de démonstration** | `service_requests/`, `service_documents/`, `service_notifications/`, `shared/`, `scripts/`, `tests/`, `Dockerfile`, `compose.yaml`, `docs/*.md` à la racine | Implémentée et testée localement | Support expérimental (demandes, documents, notifications) servant à produire des images à vérifier ; ne relève pas du mécanisme de confiance |
+| **Architecture et décisions** | `docs/architecture/` | Documentée — décisions validées et points ouverts | Décrit la solution cible : modèle de confiance, preuves, politique, flux CI/CD, standards, fiches `DEC-001` à `DEC-029` |
+| **Ressources et expérimentations de sécurité** | `security/`, `experiments/`, `docs/experiments/` | Expérimental — manipulations locales pédagogiques | Scripts locaux, clé publique expérimentale, petits exemples de résultats et comptes rendus ; **pas** un pipeline |
+| **Pipelines CI/CD** | `docs/pipelines/` | Non implémenté, non testé | Espace réservé à la conception puis à l'implémentation concrète des chaînes CI et CD |
+
+**Différences à retenir :**
+
+- **Application et sécurité de la chaîne d'approvisionnement.** L'application
+  de démonstration est un support fonctionnel ; la sécurité de la chaîne
+  d'approvisionnement (signature, provenance, SBOM, vulnérabilités, politique de
+  confiance) est un sujet distinct qui s'applique aux images produites par une
+  future CI. Les dossiers applicatifs n'importent pas `security/` et les scripts
+  de sécurité ne modifient pas l'application.
+- **Architecture et expérimentation.** `docs/architecture/` décrit ce que nous
+  avons **décidé de construire** (avec le statut de chaque décision :
+  `Validée`, `À confirmer`, `Proposée`, `Reportée`). `docs/experiments/` décrit
+  ce que nous avons **réellement manipulé localement** pour comprendre les
+  mécanismes ; une expérience, même réussie, ne devient pas une décision ni une
+  étape obligatoire sans validation explicite.
+- **Expérimentation et implémentation des pipelines.** Les scripts de
+  `security/scripts/` et les résultats de `experiments/` sont des outils
+  pédagogiques locaux, souvent partiels (par exemple contrôles structurels sans
+  vérification cryptographique complète). L'implémentation future des pipelines
+  CI/CD, séparée entre production et vérification indépendante, sera documentée
+  dans `docs/pipelines/` ; elle n'existe pas encore.
+- **Décisions, résultats et cible.** Les décisions d'architecture validées et
+  leurs statuts se trouvent au chapitre 14 de
+  [`docs/architecture/image-trust-architecture.md`](docs/architecture/image-trust-architecture.md).
+  Les résultats expérimentaux conservés sont dans `experiments/` (petits
+  exemples) et `docs/experiments/` (comptes rendus). Les sorties locales
+  temporaires vont dans `.lab-artifacts/`, ignoré par Git.
 
 ## Prérequis
 
@@ -234,13 +285,30 @@ données de démonstration.
 ├── service_requests/            # BFF : auth, demandes, pages, proxy REST
 ├── service_documents/           # dépôt et téléchargement de documents
 ├── service_notifications/       # notifications locales
-├── scripts/                     # init, seed, reset, serve, dev
+├── scripts/                     # scripts applicatifs : init, seed, reset, serve, dev
 ├── tests/                       # tests unitaires et d'intégration
-├── docs/                        # documentation détaillée
+├── security/                    # ressources de sécurité expérimentales
+│   ├── scripts/                 # scripts Bash locaux (Trivy, prédicat, contrôles)
+│   └── config/
+│       ├── cosign/              # signing-config.json non sensible
+│       └── trust/               # cosign.pub, ancre de confiance expérimentale
+├── experiments/                 # petits exemples de résultats expérimentaux
+│   ├── cosign/
+│   ├── buildkit/
+│   ├── trivy/                   # exemples metadata + synthèse du prédicat
+│   └── verification/
+├── docs/
+│   ├── architecture/            # architecture de référence et décisions
+│   ├── experiments/             # comptes rendus des manipulations locales
+│   ├── pipelines/               # future conception/implémentation CI/CD
+│   └── *.md                     # documentation de l'application de démonstration
+├── .lab-artifacts/              # sorties locales temporaires (ignoré par Git)
 └── data/                        # base et fichiers (ignoré par Git)
 ```
 
 ## Documentation
+
+### Application de démonstration (`docs/` à la racine)
 
 - [`docs/architecture.md`](docs/architecture.md) — composants, flux, modèle de
   données, décisions techniques et limites.
@@ -251,6 +319,24 @@ données de démonstration.
   volume partagé pour SQLite, bootstrap one-shot (schéma + seed), contraintes et
   alternatives.
 - [`docs/operations.md`](docs/operations.md) — démarrage, sauvegarde, dépannage.
+
+### Architecture, expériences et pipelines
+
+- [`docs/architecture/README.md`](docs/architecture/README.md) — index de
+  l'architecture et des décisions.
+- [`docs/architecture/image-trust-architecture.md`](docs/architecture/image-trust-architecture.md)
+  — architecture de référence du Lab 1 (vérification de confiance des images
+  internes) : modèle de confiance, preuves, politique, flux CI/CD, standards et
+  fiches de décisions `DEC-001` à `DEC-029`.
+- [`docs/experiments/README.md`](docs/experiments/README.md) — comptes rendus des
+  expérimentations locales (Cosign, Trivy, contrôles structurels), avec statut
+  et limites.
+- [`docs/pipelines/README.md`](docs/pipelines/README.md) — état de la future
+  conception et implémentation des pipelines CI/CD (non implémentés à ce jour).
+- [`security/README.md`](security/README.md) — rôle des scripts et configurations
+  de sécurité expérimentaux, prérequis et précautions.
+- [`experiments/README.md`](experiments/README.md) — exemples de résultats
+  expérimentaux conservés et fichiers générés exclus.
 
 ## Limites connues
 
@@ -265,8 +351,12 @@ données de démonstration.
 - La conteneurisation **locale** est implémentée (`Dockerfile`, `compose.yaml`) :
   volume Docker nommé partagé, bootstrap one-shot (schéma + seed idempotent), un
   seul hôte. Le seed n'est pas encore transactionnel et les images ne sont ni
-  épinglées par digest, ni signées, ni analysées : c'est l'objet de la phase
-  suivante.
+  épinglées par digest, ni signées, ni analysées dans un pipeline : seules des
+  expérimentations locales existent (`security/`, `experiments/`). Aucun
+  pipeline CI/CD ni déploiement automatique n'est implémenté.
+- Les scripts et configurations de `security/` sont expérimentaux : contrôles
+  structurels partiels, clé publique expérimentale non production, pas
+  d'application automatique de la politique de confiance.
 - Pas de chiffrement au repos, pas de rotation de secret, pas de limitation de
   débit (rate limiting).
 - L'interface et la documentation sont en français ; le code, les identifiants et
