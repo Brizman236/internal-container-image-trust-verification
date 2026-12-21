@@ -10,7 +10,9 @@ distinct de l'application de démonstration : aucune partie de l'application
 > expérimentaux** utilisés localement pour comprendre et tester les mécanismes.
 > Ils ne constituent pas une implémentation de pipeline CI/CD et ne décident pas
 > de l'acceptation d'une image. L'architecture cible et les décisions sont dans
-> [`../docs/architecture/`](../docs/architecture/README.md) ; la future
+> [`../docs/architecture/`](../docs/architecture/README.md) ; la politique de
+> vulnérabilités et les signatures/attestations sont dans
+> [`../docs/security/`](../docs/security/vulnerability-policy.md) ; la future
 > implémentation des pipelines est à documenter dans
 > [`../docs/pipelines/`](../docs/pipelines/README.md).
 
@@ -85,9 +87,15 @@ et le digest exact. Le format du prédicat est **propre au Lab et expérimental*
   locaux ; ces protections ne remplacent pas la vigilance humaine.
 - **Clé publique expérimentale.** `cosign.pub` est une ancre de confiance de
   laboratoire : toute vérification cryptographique produite avec elle ne vaut
-  que pour les expériences locales. La politique cible utilise l'identité
-  `labs-ci-builder` associée à sa clé publique autorisée ; protection, rotation
-  et révocation restent à définir (DEC-018).
+  que pour les expériences locales. La cible du pipeline utilise **Cosign
+  keyless** avec identité OIDC GitHub et certificat éphémère (`ARCH-PRV-02`) ;
+  cette clé locale n'est ni l'identité cible ni une identité de production. Les
+  questions de transparence Sigstore, de confidentialité et de configuration du
+  registre restent ouvertes ; la protection, la rotation et la révocation d'une
+  clé statique n'ont pas été traitées dans le périmètre actuel.
+- **Journal de transparence.** L'option `--insecure-ignore-tlog` a été utilisée
+  uniquement pour des essais locaux sans Rekor public ; elle ne constitue pas
+  une recommandation de production.
 - **Artefacts temporaires.** Utiliser `.lab-artifacts/` pour les rapports,
   prédicats, attestations récupérées et logs générés. Ce dossier est ignoré par
   Git et ne doit pas contenir de secrets.
@@ -99,13 +107,15 @@ et le digest exact. Le format du prédicat est **propre au Lab et expérimental*
 
 | Aspect | Outils expérimentaux présents ici | Futur composant de pipeline (non implémenté) |
 |---|---|---|
-| Portée | Manipulations locales pour comprendre Trivy/Cosign | Chaîne CI/CD automatisée et indépendante |
-| Vérification | Scripts `jq` de contrôles **structurels** ciblés | Vérification cryptographique complète et contrôles de cohérence |
-| Signature | Clé publique expérimentale locale, configuration minimale | Identité `labs-ci-builder` et gestion des clés selon décisions à confirmer |
-| Politique | Aucune décision d'acceptation automatisée | Application de la politique de confiance (`CRITICAL`/`HIGH` = refus, etc.) |
-| Stockage | `.lab-artifacts/` local non versionné | Registre OCI et conservation des preuves à définir (DEC-015, DEC-020) |
-| Statut | Réalisé localement, pédagogique | Proposé / décidé architecturalement, **pas implémenté** |
+| Portée | Manipulations locales pour comprendre Trivy/Cosign | Chaîne CI cible (GitHub Actions, BuildKit, Syft, GitHub Artifact Attestations, Trivy, Cosign keyless) |
+| Vérification | Scripts `jq` de contrôles **structurels** ciblés | Vérification cryptographique complète, identité, digest, fraîcheur et politique ; CD future suspendue |
+| Signature | Clé publique expérimentale locale, configuration minimale | Cosign keyless avec identité OIDC GitHub et certificat éphémère (`ARCH-PRV-02`) |
+| Politique | Aucune décision d'acceptation automatisée | Application de la politique (`CRITICAL`/`HIGH` = refus ; fraîcheur 24 h ; refus des preuves absentes/invalides/incohérentes/périmées) |
+| Stockage | `.lab-artifacts/` local non versionné | Registre OCI GHCR **à confirmer** (`ARCH-REG-01`) ; publication et rétention à définir |
+| Statut | Réalisé localement, pédagogique | Décidé architecturalement, **pas implémenté** |
 
 Voir les comptes rendus d'expériences dans
-[`../docs/experiments/`](../docs/experiments/README.md) et les décisions dans
-[`../docs/architecture/image-trust-architecture.md`](../docs/architecture/image-trust-architecture.md).
+[`../docs/experiments/`](../docs/experiments/README.md), les décisions dans
+[`../docs/architecture/decisions.md`](../docs/architecture/decisions.md) et la
+politique de vulnérabilités dans
+[`../docs/security/vulnerability-policy.md`](../docs/security/vulnerability-policy.md).

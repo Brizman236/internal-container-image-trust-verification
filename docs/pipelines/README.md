@@ -1,63 +1,47 @@
 # Pipelines CI/CD (Lab 1)
 
-> **Statut de cet espace : conception/implémentation non commencée.** Aucun
-> pipeline CI ou CD n'est implémenté ni testé à ce jour. Les documents et
-> tableaux ci-dessous décrivent uniquement le périmètre, les éléments déjà
-> décidés architecturalement et ce qui reste à concevoir. Ne pas transformer les
-> expérimentations locales en exigences ou en étapes obligatoires du pipeline
-> sans décision explicite.
+> **Statut : aucun pipeline n'est implémenté ni testé.**
+> Le dépôt ne contient aucun fichier `.github/workflows`. La phase actuelle est
+> limitée à la **CI** ; Kubernetes, Argo CD et Kyverno sont suspendus et ne sont
+> pas requis.
 
-## Périmètre décidé
+## Périmètre actuel
 
-- **Chaîne CI** : produit les images et les preuves, les signe et les publie
-  dans un registre OCI. Elle ne décide pas de l'acceptation.
-- **Chaîne CD** : récupère l'image et les preuves par leur digest, effectue une
-  vérification indépendante, applique la politique de confiance et produit une
-  décision `ACCEPTÉE` ou `REFUSÉE`.
-- **Arrêt à la décision** : aucun déploiement n'est effectué dans le Lab
-  (DEC-005 ; déploiement reporté, DEC-024).
-- **Séparation des responsabilités** : logique, pas une barrière absolue ;
-  plateforme et topologie d'implémentation à confirmer (DEC-003, DEC-019).
+- **CI cible** : produire les images et leurs preuves (SBOM Syft CycloneDX JSON,
+  provenance GitHub Artifact Attestations SLSA Provenance v1, attestation de
+  vulnérabilités Trivy), signer avec Cosign (image, SBOM, attestation de
+  vulnérabilités) et publier dans un registre OCI (GHCR à confirmer).
+- **CD future** : vérification indépendante des preuves par digest et décision
+  de conformité (`ARCH-PRV-03`). Mécanisme suspendu (`ARCH-CD-01`, `INFRA-01`).
+- **Pas de nouveau scan Trivy en CD** (`ARCH-VULN-01`).
+- **Pas de déploiement** : le Lab s'arrête à la décision de conformité.
 
-## État des éléments à concevoir
+## Documents
 
-| Élément | État | Référence / décision |
+| Document | Contenu | État |
 |---|---|---|
-| Documentation d'architecture | Documentée | [`../architecture/image-trust-architecture.md`](../architecture/image-trust-architecture.md) |
-| Pipeline CI (build, SBOM, provenance, scan, attestations, signature, publication) | Non implémenté, non testé | Responsabilités décidées ; outils en orientations (DEC-002, DEC-006) |
-| Pipeline CD (récupération, vérifications, politique, décision) | Non implémenté, non testé | DEC-003, DEC-004, DEC-005, DEC-007 à DEC-011 |
-| Identité `labs-ci-builder` et clé associée | Identité décidée ; clé expérimentale locale | DEC-012 ; protection/rotation à confirmer (DEC-018) |
-| Format d'attestation de vulnérabilités | Prédicat expérimental décidé ; assemblage/diffusion à concevoir | DEC-009 ; écart observé dans l'expérience Cosign à traiter |
-| Découverte des preuves et registre cible | À confirmer | DEC-015 |
-| Périmètre de l'image technique interne | À confirmer | DEC-016 |
-| Seuils de fraîcheur | À confirmer | DEC-010, DEC-017 |
-| Conservation et audit des preuves/décisions | À confirmer | DEC-020 |
-| Images multi-architectures (digest cible) | À confirmer | DEC-028 |
-| Tests d'intégration et procédures de maintenance | Non définis | À concevoir avec l'implémentation |
-| Déploiement | Exclu du Lab | DEC-005, DEC-024 |
-| Images externes | Hors périmètre (projet distinct) | DEC-001, DEC-029 |
+| [`github-actions.md`](github-actions.md) | Organisation cible des workflows Pull Request et publication `main`, responsabilités, identités OIDC, points à trancher. | Conception cible — **non implémentée** |
 
-## Rubriques à compléter lors de l'implémentation
+## Travail à concevoir avant implémentation
 
-Pour chaque élément ajouté dans cet espace, préciser explicitement son statut
-(**Proposé**, **Décidé**, **Implémenté**, **Testé**) et la décision associée.
-Les rubriques prévues sont :
-
-1. architecture concrète des pipelines CI et CD ;
-2. responsabilités des jobs et dépendances entre étapes ;
-3. configurations nécessaires (sans secret ni clé privée) ;
-4. gestion des images, attestations, preuves et artefacts ;
-5. contrôles de sécurité et vérifications cryptographiques ;
-6. règles de décision et application de la politique ;
-7. tests d'intégration et critères d'acceptation ;
-8. procédures de maintenance et d'exploitation.
+1. Confirmer le registre cible (`ARCH-REG-01`) et les permissions.
+2. Définir les déclencheurs, jobs et dépendances des workflows.
+3. Définir les identités OIDC et valider la politique de provenance
+   (`ARCH-PRV-04`, proposée).
+4. Configurer Cosign keyless (transparence, TSA, confidentialité).
+5. Définir le format et la publication des preuves OCI.
+6. Implémenter les contrôles de fraîcheur et de politique.
+7. Écrire les tests d'intégration et les cas de refus.
 
 ## Ce qui ne définit pas le pipeline
 
 - Les **expérimentations** (`../experiments/`, `../../experiments/`,
-  `../../security/scripts/`) sont pédagogiques et locales ; leurs scripts et
-  résultats ne sont pas des composants de pipeline validés.
-- Les **choix de mise en œuvre locale** de l'application (Dockerfile, Compose,
-  volume partagé, bootstrap) ne prescrivent pas l'architecture des pipelines de
-  confiance.
-- Les versions d'outils et les commandes d'expérience ne sont pas figées.
+  `../../security/scripts/`) sont pédagogiques et locales.
+- Les choix de conteneurisation locale de l'application (`Dockerfile`,
+  `compose.yaml`, volume partagé, bootstrap) ne prescrivent pas l'architecture
+  de la chaîne de confiance.
+- Les versions et commandes d'expérience ne sont pas figées pour la cible.
+
+Voir aussi : [`../architecture/ci-architecture.md`](../architecture/ci-architecture.md),
+[`../architecture/decisions.md`](../architecture/decisions.md),
+[`../roadmap.md`](../roadmap.md).

@@ -1,10 +1,14 @@
 # Expérimentations Cosign
 
-Les expériences locales de génération de paire de clés, de signature et de
-vérification d'attestations Cosign sont racontées dans
-[`../../docs/experiments/01-cosign-cles-et-configuration.md`](../../docs/experiments/01-cosign-cles-et-configuration.md)
-et
-[`../../docs/experiments/03-cosign-attestation-verification-structurelle.md`](../../docs/experiments/03-cosign-attestation-verification-structurelle.md).
+Les expériences locales de génération de paire de clés, de signature d'image et
+de vérification d'attestations Cosign sont documentées dans
+[`../../docs/experiments/cosign.md`](../../docs/experiments/cosign.md) et
+[`../../docs/experiments/verification.md`](../../docs/experiments/verification.md).
+
+La signature locale par paire de clés est **historique**. La cible du pipeline
+est Cosign keyless avec identité OIDC GitHub et certificat éphémère, avec
+vérification stricte de l'émetteur et du workflow ; voir
+[`../../docs/security/signing-and-attestations.md`](../../docs/security/signing-and-attestations.md).
 
 Aucun résultat brut n'est conservé ici :
 

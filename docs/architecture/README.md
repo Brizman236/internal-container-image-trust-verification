@@ -1,53 +1,48 @@
 # Architecture et décisions (Lab 1)
 
-Cet espace contient la **solution que nous avons décidé de construire** pour la
-vérification de confiance des images de conteneurs internes du Lab 1. Il ne
-contient ni l'historique détaillé des commandes d'expérimentation (voir
-[`../experiments/`](../experiments/README.md)) ni l'implémentation des
-pipelines (voir [`../pipelines/`](../pipelines/README.md)).
+Cet espace contient la documentation canonique de l'architecture du Lab 1,
+limitée à la phase **CI** et à la préparation de la vérification indépendante
+future.
 
-## Document de référence
+> **Statut.** Aucun workflow GitHub Actions ni pipeline CI/CD automatisé n'est
+> implémenté dans le dépôt. Les décisions validées décrivent la cible ; les
+> statuts `Proposée`, `À confirmer` et `Suspendue` ne sont pas des engagements
+> implémentés.
 
-- [`image-trust-architecture.md`](image-trust-architecture.md) — architecture de
-  référence complète en français : contexte et périmètre, principes, modèle de
-  confiance, preuves, formats OCI/in-toto/DSSE/Sigstore, outils de référence,
-  identité `labs-ci-builder`, attestation de vulnérabilités, politique de
-  confiance, non-conformité, évolution après acceptation, flux CI/CD, standards
-  et références, glossaire.
+## Documents canoniques
 
-Les **décisions d'architecture** sont formalisées dans le chapitre 14 de ce
-document, sous forme de fiches `DEC-001` à `DEC-029`. Leur statut ne doit pas
-être confondu avec une implémentation :
+| Document | Rôle |
+|---|---|
+| [`overview.md`](overview.md) | Problème, objectifs, périmètre CI, principes, composants, état d'implémentation. |
+| [`ci-architecture.md`](ci-architecture.md) | Architecture cible de la CI : Pull Request, publication après fusion `main`, cycle de vie de l'image, séparation CI/CD. |
+| [`security-model.md`](security-model.md) | Actifs, frontières de confiance, menaces, modèle de vérification et limites. |
+| [`decisions.md`](decisions.md) | Registre unique des décisions `ARCH-*` et conséquences du changement de périmètre. |
+| [`evidence-model.md`](evidence-model.md) | Modèle des preuves : image, digest, SBOM, provenance, vulnérabilités, fraîcheur. |
 
-| Statut | Fiches | Interprétation |
-|---|---|---|
-| **Validée** | DEC-001 à DEC-014 | Décision ou exigence arrêtée pour le Lab |
-| **À confirmer** | DEC-015 à DEC-020, DEC-028 | Sujet identifié, non tranché ; à arbitrer |
-| **Proposée** | DEC-021, DEC-022, DEC-023, DEC-025, DEC-026 | Perspective étudiée, non retenue comme engagement |
-| **Reportée** | DEC-024, DEC-027, DEC-029 | Explicitement hors périmètre du Lab 1 |
+## Synthèse des statuts
 
-Rappel : le Lab s'arrête à la décision `ACCEPTÉE` ou `REFUSÉE`. Aucun
-déploiement n'est réalisé. Les expérimentations locales ne modifient aucune
-décision.
+| Statut | Identifiants |
+|---|---|
+| **Validée** | `ARCH-PRV-01`, `ARCH-PRV-02`, `ARCH-PRV-03`, `ARCH-SBOM-01`, `ARCH-SBOM-02`, `ARCH-VULN-01`, `ARCH-VULN-02` |
+| **Proposée** | `ARCH-PRV-04` |
+| **À confirmer** | `ARCH-REG-01` |
+| **Suspendue** | `ARCH-CD-01`, `INFRA-01` |
+| **Hors périmètre** | Kubernetes, admission, GitOps, images externes, air-gapped, plateforme de production (voir `decisions.md`) |
 
-## Documentation applicative de démonstration
+## Anciens documents
 
-L'application de démonstration et sa conteneurisation locale disposent de leur
-propre documentation à la racine de `docs/` (hors du présent espace) :
+Les documents antérieurs à ce cadrage (`image-trust-architecture.md`,
+`ci-cd-workflow.md`) décrivaient notamment SPDX, une provenance générée par
+BuildKit et un nouveau scan Trivy côté CD. Ils ont été **remplacés** par les
+documents ci-dessus ; leurs anciens chemins ne contiennent plus qu'un renvoi.
 
-- [`../architecture.md`](../architecture.md) — architecture applicative actuelle ;
-- [`../api.md`](../api.md) — contrats HTTP ;
-- [`../configuration.md`](../configuration.md) — variables d'environnement ;
-- [`../containerization.md`](../containerization.md) — Dockerfile, Compose,
-  volume partagé et bootstrap ;
-- [`../operations.md`](../operations.md) — exploitation locale, sauvegarde,
-  dépannage.
+## Documentation liée hors de cet espace
 
-Ces documents décrivent le support de démonstration ; ils ne définissent pas le
-mécanisme de confiance.
-
-## Ce qui n'est pas ici
-
-- Comptes rendus d'expériences : [`../experiments/`](../experiments/README.md).
-- Implémentation future des chaînes CI/CD : [`../pipelines/`](../pipelines/README.md).
-- Scripts et configurations expérimentaux : [`../../security/README.md`](../../security/README.md).
+- Workflows cibles : [`../pipelines/github-actions.md`](../pipelines/github-actions.md)
+- Politique de vulnérabilités : [`../security/vulnerability-policy.md`](../security/vulnerability-policy.md)
+- Signatures et attestations : [`../security/signing-and-attestations.md`](../security/signing-and-attestations.md)
+- Expérimentations : [`../experiments/README.md`](../experiments/README.md)
+- Feuille de route : [`../roadmap.md`](../roadmap.md)
+- Documentation applicative : [`../architecture.md`](../architecture.md),
+  [`../containerization.md`](../containerization.md),
+  [`../operations.md`](../operations.md), etc.

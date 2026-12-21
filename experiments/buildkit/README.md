@@ -1,5 +1,13 @@
 # Expérimentation BuildKit — Génération du SBOM et de la provenance
 
+> **Statut : expérimentation locale historique, non cible d'architecture.**
+> Elle montre ce que BuildKit sait générer, mais l'architecture cible conserve
+> BuildKit uniquement pour la construction. Le SBOM officiel est produit par
+> Syft en CycloneDX JSON et la provenance par GitHub Artifact Attestations
+> (SLSA Provenance v1). Voir
+> [`../../docs/experiments/buildkit.md`](../../docs/experiments/buildkit.md) et
+> [`../../docs/architecture/decisions.md`](../../docs/architecture/decisions.md).
+
 ## 1. Objectif
 
 Cette expérimentation vise à vérifier la capacité de BuildKit à produire automatiquement des preuves relatives à la construction d'une image de conteneur.
@@ -138,7 +146,7 @@ Il est essentiel que les preuves soient associées au digest exact de l'image et
 
 Un tag peut être déplacé vers une autre image. Le digest permet donc de conserver une référence non ambiguë au contenu analysé.
 
-Dans notre architecture, les contrôles ultérieurs devront vérifier que le sujet des attestations correspond bien au digest de l'image que l'on souhaite accepter.
+Dans l'architecture cible, les contrôles ultérieurs devront vérifier que le sujet des attestations correspond bien au digest de l'image que l'on souhaite accepter.
 
 ### 6.2. La provenance n'est pas une preuve d'identité à elle seule
 
@@ -146,19 +154,20 @@ La provenance fournit des informations sur la construction, mais les information
 
 Une provenance indiquant `labs-ci-builder` ne suffit pas à démontrer que la construction a réellement été effectuée par un builder autorisé.
 
-C'est pourquoi notre architecture prévoit un mécanisme de signature et une vérification de l'identité du signataire.
+C'est pourquoi la cible prévoit une provenance authentifiée par GitHub Artifact Attestations, une identité de workflow vérifiée et une politique stricte (`ARCH-PRV-04`, proposée), plutôt qu'une confiance accordée à un champ déclaratif.
 
 ### 6.3. La génération des attestations ne signifie pas leur signature
 
 Les attestations générées par BuildKit ne doivent pas être considérées automatiquement comme des preuves cryptographiquement signées par notre identité de confiance.
 
-Dans notre Lab, nous avons donc réalisé séparément une expérimentation avec Cosign afin de signer une attestation de provenance.
+Des expérimentations Cosign distinctes ont porté sur la signature d'image et sur une attestation contenant le prédicat de vulnérabilités ; elles ne transforment pas les preuves générées par BuildKit en preuves officielles.
 
 Cette distinction est fondamentale :
 
-- BuildKit génère les informations de provenance et le SBOM.
-- Cosign permet de signer des attestations.
-- Le processus de vérification doit contrôler la signature, le sujet et l'identité autorisée.
+- dans cette expérimentation historique, BuildKit génère les informations de provenance et le SBOM ;
+- dans la cible, BuildKit construit uniquement, Syft produit le SBOM et GitHub Artifact Attestations produit la provenance ;
+- Cosign signe l'image, le SBOM et l'attestation de vulnérabilités, mécanisme distinct de GitHub Artifact Attestations ;
+- la vérification doit contrôler la signature, l'identité autorisée, le sujet (digest exact) et la conformité à la politique.
 
 ### 6.4. Limite du mode minimal
 
@@ -176,16 +185,11 @@ Le mode minimal est suffisant pour notre première expérimentation, mais il fau
 
 ## 7. Résultats et enseignements
 
-Cette expérimentation démontre que BuildKit peut générer automatiquement deux éléments essentiels à notre mécanisme de confiance :
-
-- Un inventaire des composants logiciels de l'image.
-- Une provenance décrivant les conditions et les éléments de sa construction.
+Cette expérimentation démontre que BuildKit peut générer automatiquement un inventaire des composants logiciels et une provenance décrivant les conditions et les éléments de sa construction.
 
 Elle démontre également que ces preuves peuvent être publiées dans le registre OCI et associées à l'image construite.
 
-Nous disposons donc d'une première base technique pour alimenter notre processus de vérification côté CD.
-
-Cependant, la génération et la publication des attestations ne suffisent pas à établir la confiance.
+Ces observations ont nourri la réflexion initiale. Elles ne définissent pas la cible : celle-ci sépare la construction (BuildKit), le SBOM (Syft, CycloneDX JSON), la provenance (GitHub Artifact Attestations, SLSA Provenance v1) et les signatures (Cosign). La génération et la publication des attestations ne suffisent pas à établir la confiance.
 
 Il reste nécessaire de vérifier :
 
@@ -197,10 +201,8 @@ Il reste nécessaire de vérifier :
 
 ## 8. Conclusion
 
-L'expérimentation BuildKit est concluante pour son objectif initial.
+L'expérimentation BuildKit est concluante pour son objectif pédagogique initial.
 
-Nous avons réussi à générer un SBOM SPDX et une provenance SLSA v1 pendant la construction d'une image, puis à publier les preuves associées dans le registre OCI.
+Nous avons réussi à générer un SBOM SPDX et une provenance SLSA v1 pendant la construction d'une image, puis à publier les preuves associées dans le registre OCI local.
 
-BuildKit constitue ainsi le mécanisme retenu pour la génération initiale de ces deux types de preuves dans notre Lab.
-
-La vérification de leur authenticité et de leur conformité relève d'une étape distincte, qui sera étudiée dans le cadre du processus de confiance côté CD.
+Elle ne définit pas l'architecture cible. Celle-ci conserve BuildKit uniquement comme moteur de construction : le SBOM est produit par Syft au format CycloneDX JSON et la provenance par GitHub Artifact Attestations (SLSA Provenance v1). La signature Cosign et la vérification indépendante future relèvent de mécanismes distincts, décrits dans [`../../docs/architecture/ci-architecture.md`](../../docs/architecture/ci-architecture.md).

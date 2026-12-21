@@ -1,13 +1,15 @@
 # AGENTS.md
 
-## Current state (2026-12-19)
-- `Source Code/` is the Git repository root. It contains the Lab 1 demo application (three FastAPI services, Jinja2 UI, SQLite, tests, local Docker Compose) plus the reference architecture and experimental security resources.
-- **No CI/CD pipeline or automated image trust implementation exists yet.** `security/scripts/` and `experiments/` are local pedagogical experiments, not pipeline components. The future pipeline design space is `docs/pipelines/` (not implemented or tested).
+## Current state (2026-12-21)
+- `Source Code/` is the Git repository root. It contains the Lab 1 demo application (three FastAPI services, Jinja2 UI, SQLite, tests, local Docker Compose) plus the canonical reference architecture and experimental security resources.
+- **No CI/CD pipeline or automated image trust implementation exists yet.** `.github/workflows/` is absent. `security/scripts/` and `experiments/` are local pedagogical experiments, not pipeline components. The future pipeline design space is `docs/pipelines/` (not implemented or tested).
 - Documentation is split into:
   - application docs at `docs/*.md` (`architecture.md`, `api.md`, `configuration.md`, `containerization.md`, `operations.md`);
-  - target architecture and decisions in `docs/architecture/image-trust-architecture.md` (index: `docs/architecture/README.md`);
-  - experiment reports in `docs/experiments/`;
-  - future pipeline design/implementation in `docs/pipelines/README.md`.
+  - canonical target architecture and evidence model in `docs/architecture/` (`overview.md`, `ci-architecture.md`, `security-model.md`, `decisions.md`, `evidence-model.md`; index: `docs/architecture/README.md`);
+  - vulnerability policy and signing/attestation guidance in `docs/security/`;
+  - experiment reports in `docs/experiments/` (`cosign.md`, `buildkit.md`, `trivy.md`, `verification.md`);
+  - future pipeline design and roadmap in `docs/pipelines/` and `docs/roadmap.md`.
+- Old conflicting docs (`docs/architecture/image-trust-architecture.md`, `docs/architecture/ci-cd-workflow.md`, `docs/experiments/01-…` to `03-…`) are replaced by redirection stubs; do not use their former content (`DEC-*`, BuildKit source of official proofs, Trivy scan in CD) as current guidance.
 - Security resources:
   - `security/README.md` explains scripts/configs, prerequisites and precautions;
   - `security/scripts/` has four experimental Bash scripts (`extract-trivy-metadata.sh`, `build-vulnerability-predicate.sh`, `verify-vulnerability-predicate.sh`, `verify-vulnerability-subject.sh`). Defaults read/write ignored `.lab-artifacts/trivy/`; paths are repo-root anchored;
@@ -27,17 +29,19 @@
 - `.gitignore` excludes private keys (`cosign.key`, `*.key`, `*.pem`, etc.), real `.env` files (`.env.example` kept), generated Trivy/vulnerability reports, recovered attestations, logs, temporary verification files, `.lab-artifacts/`, Python caches/venv and app `data/`.
 
 ## Active project: Internal Container Image Trust Verification (Lab 1)
-- Purpose: automatically verify images produced by our own CI/CD using existing specialized tools. Evidence: image signature, provenance, SBOM, vulnerability report; image identity is the digest.
-- Decisions are accepted/rejected based on a common trust policy; `CRITICAL`/`HIGH` vulnerabilities block automatically, `MEDIUM`/`LOW` are reported, `UNKNOWN` is reported and analysed; no waiver in the Lab.
-- Reference tools/format orientations: BuildKit, SPDX, SLSA Provenance v1, Trivy, Cosign, in-toto/DSSE, OCI registry; versions not pinned.
-- Reference architecture: `docs/architecture/image-trust-architecture.md` (French). Decision records DEC-001 to DEC-029 are in chapter 14:
-  - Validated: DEC-001 to DEC-014 (scope internal images only, four mandatory proofs tied to digest, CI/CD separation, digest identity, stop at decision/no deployment, tool orientations, vulnerability policy, no waiver, experimental vulnerability predicate, freshness principle, post-acceptance evolution, unique `labs-ci-builder` identity, provenance authentication, OCI publication/retrieval).
-  - To confirm: DEC-015 (proof discovery/registry), DEC-016 (internal bootstrap image scope), DEC-017 (freshness thresholds), DEC-018 (key protection/rotation/revocation), DEC-019 (CI/CD platform/topology), DEC-020 (retention/audit), DEC-028 (multi-arch digest target).
-  - Proposed: DEC-021 (OIDC/workflow identities), DEC-022 (multi-environment policies), DEC-023 (advanced exceptions), DEC-025 (continuous workload control), DEC-026 (admin UI).
-  - Deferred: DEC-024 (deployment), DEC-027 (proprietary trust engine/API/CLI), DEC-029 (external-supplier images).
-- Do not build custom vulnerability scanners, SBOM generators, signing systems, or a CI/CD platform; integrate existing tools.
-- External-supplier image verification is out of scope for Lab 1 and deferred to a separate project.
-- **Do not turn local pedagogical experiments into architectural requirements or mandatory pipeline steps without an explicit decision.** Distinguish decided architecture, experiments, actual implementation and remaining work.
+- **Current scope: CI only.** Build images from our own repository and produce verifiable evidence tied to the exact image digest: SBOM, provenance, vulnerability report/attestation, Cosign signatures, and publication in an OCI registry. Independent verification by the future delivery mechanism (`ARCH-PRV-03`) is decided, but Kubernetes, Argo CD, Kyverno, GitOps deployment, admission control, external/supplier image verification, air-gapped setups and a production platform are suspended or out of scope.
+- Canonical decisions live in `docs/architecture/decisions.md` (French). The reference IDs are `ARCH-*`; the former `DEC-001`–`DEC-029` registry is historical only:
+  - Validated: `ARCH-PRV-01` (GitHub Artifact Attestations for provenance, SLSA Provenance v1), `ARCH-PRV-02` (Cosign signs the image, SBOM and vulnerability attestation), `ARCH-PRV-03` (independent verification by the future delivery mechanism), `ARCH-SBOM-01` (Syft + CycloneDX JSON), `ARCH-SBOM-02` (SBOM verification limited to signature, authorized signer identity and exact digest; no dependency interpretation or vulnerability re-analysis), `ARCH-VULN-01` (Trivy exclusively in CI; no new scan in CD), `ARCH-VULN-02` (maximum report freshness of 24 hours at verification time and vulnerability DB freshness control).
+  - Proposed: `ARCH-PRV-04` (strict provenance verification policy: OIDC issuer, repository, workflow, `main`, commit, exact digest, SLSA Provenance v1 type, required coherent fields).
+  - To confirm: `ARCH-REG-01` (GHCR as official OCI registry; `localhost:5000` is a historical local registry only, never the target).
+  - Suspended: `ARCH-CD-01` (Argo CD and Kyverno as CD mechanism) and `INFRA-01` (local three-VM Kubernetes cluster).
+- **Target tool roles (not implemented):** GitHub Actions orchestrates CI; BuildKit builds images only and is not the official source of SBOM or provenance; Syft generates the CycloneDX JSON SBOM; GitHub Artifact Attestations produces SLSA Provenance v1; Trivy scans in CI only; Cosign signs the image, SBOM and vulnerability attestation. The target signature mode is Cosign keyless with GitHub OIDC workflow identity and an ephemeral certificate, with strict issuer/workflow verification; Sigstore transparency/privacy and registry configuration remain open questions. GHCR is proposed, not confirmed. Versions are not pinned.
+- **Vulnerability policy:** `CRITICAL`/`HIGH` = refusal; `MEDIUM`/`LOW` = report; `UNKNOWN` = report and analyse; no waiver in the Lab. Any missing, invalid, inconsistent, stale or non-compliant evidence must be refused. Report freshness is at most 24 hours at verification time; DB dates/metadata must be checked. `nextUpdate` alone does not prove an effective update, and a scan is only a historical snapshot.
+- Distinguish cryptographic validity, signer authorization, exact digest binding and policy compliance. Do not confuse a declared `builder-id` or other predicate field with the authenticated identity of the signing workflow. Cosign and GitHub Artifact Attestations are distinct mechanisms and are not interchangeable.
+- Local Cosign experiments used a key pair with the private key kept outside the repository and `--insecure-ignore-tlog` for local verification only; this is not a production recommendation and not the target mode.
+- Do not build custom vulnerability scanners, SBOM generators, signing systems, registries, or a CI/CD platform; integrate existing tools.
+- External-supplier image verification is out of scope for Lab 1.
+- **Do not turn local pedagogical experiments into architectural requirements or mandatory pipeline steps without an explicit decision.** Distinguish validated architecture, proposed/confirm/suspended decisions, experiments, actual implementation and remaining work.
 
 ## Implemented architecture
 - One repository, one directory per service: `service_requests/`, `service_documents/`, `service_notifications/`, plus `shared/`, `scripts/`, `tests/`, `docs/`.
@@ -54,6 +58,6 @@
 
 ## Open decisions / next steps
 - Local containerization is implemented (shared named volume for SQLite, `init-volume` permissions, one unflagged one-shot bootstrap). Before relying on automatic bootstrap outside demo environments, make `scripts.seed` atomic or resumable.
-- Experiment statuses are documented in `docs/experiments/README.md`: key/config and Trivy scan/predicate experiments succeeded locally; Cosign attestation/structural verification is partial (observed Cosign `--type custom` wrapper differs from target direct custom predicate type; resolve during pipeline design); BuildKit experiment not documented; no failed/abandoned experiment documented.
-- Pin images by digest and design/implement signature, provenance, SBOM, vulnerability scan, independent verification and trust policy in the next phase. Follow `docs/pipelines/README.md` and mark each element Proposed/Decided/Implemented/Tested.
-- Keep `README.md`, `docs/**/*.md`, this file, `.gitignore` and Docker files in sync with verified commands and behavior. Preserve demo app behavior; do not move app directories or modify Dockerfiles/Compose without necessity.
+- Experiment statuses are documented in `docs/experiments/README.md`: Cosign key/config and local image signature succeeded; BuildKit SBOM/provenance experiment succeeded locally as a historical experiment (not the target evidence source); Trivy scan/predicate succeeded technically but the image showed 62 `HIGH` findings and would be refused under the policy; Cosign attestation/structural verification is partial (Cosign `--type custom` wrapper uses generic `predicateType` with `predicate.Data`; resolve during pipeline design). No failed or abandoned experiment is documented.
+- Remaining CI work (all not implemented): write and test GitHub Actions workflows, integrate BuildKit, Syft, GitHub Artifact Attestations, Trivy and Cosign keyless, define OCI evidence publication/lookup, confirm GHCR, validate `ARCH-PRV-04`, and implement/test freshness and refusal rules. Follow `docs/pipelines/README.md`, `docs/architecture/ci-architecture.md` and `docs/roadmap.md`; mark each element with its real status. CD, Argo CD, Kyverno and Kubernetes remain suspended.
+- Keep `README.md`, `docs/**/*.md`, adjacent security/experiment READMEs, this file, `.gitignore` and Docker files in sync with verified commands and behavior. Preserve demo app behavior; do not move app directories or modify Dockerfiles/Compose without necessity.

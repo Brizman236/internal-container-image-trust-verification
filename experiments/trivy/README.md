@@ -1,7 +1,9 @@
 # Expérimentations Trivy — exemples conservés
 
 L'expérimentation locale du 2026-12-18 est documentée dans
-[`../../docs/experiments/02-trivy-scan-metadonnees-predicat.md`](../../docs/experiments/02-trivy-scan-metadonnees-predicat.md).
+[`../../docs/experiments/trivy.md`](../../docs/experiments/trivy.md). La
+politique de sévérité et de fraîcheur est dans
+[`../../docs/security/vulnerability-policy.md`](../../docs/security/vulnerability-policy.md).
 
 Seuls de **petits extraits** sont versionnés dans `examples/` :
 

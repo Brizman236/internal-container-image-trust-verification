@@ -17,8 +17,8 @@ documentées dans [`../docs/experiments/`](../docs/experiments/README.md).
 | Dossier | Contenu conservé | Statut |
 |---|---|---|
 | `cosign/` | Aucun résultat brut ; renvoi vers les configurations dans `../security/config/` | Expérience locale réalisée |
-| `buildkit/` | Aucun artefact conservé | Non documenté dans les ressources actuelles |
-| `trivy/` | Petits extraits : métadonnées de base et synthèse du prédicat | Expérience locale réalisée (fichiers volumineux exclus) |
+| `buildkit/` | Compte rendu de l'expérience, aucun artefact brut conservé | Expérience locale réalisée — historique, non cible |
+| `trivy/` | Petits extraits : métadonnées de base et synthèse du prédicat | Expérience locale réalisée ; image non conforme (62 `HIGH`) |
 | `verification/` | Aucun résultat brut ; renvoi vers les scripts dans `../security/scripts/` | Expérience structurelle partielle |
 
 Les rapports Trivy complets, prédicats complets, attestations récupérées et logs

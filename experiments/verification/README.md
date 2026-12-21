@@ -9,7 +9,12 @@ Les scripts expérimentaux de vérification sont dans
   attendu avec le prédicat.
 
 L'expérience correspondante est documentée dans
-[`../../docs/experiments/03-cosign-attestation-verification-structurelle.md`](../../docs/experiments/03-cosign-attestation-verification-structurelle.md).
+[`../../docs/experiments/verification.md`](../../docs/experiments/verification.md).
+La cible de vérification indépendante (future CD suspendue, non implémentée) et
+la politique sont décrites dans
+[`../../docs/security/signing-and-attestations.md`](../../docs/security/signing-and-attestations.md)
+et
+[`../../docs/security/vulnerability-policy.md`](../../docs/security/vulnerability-policy.md).
 
 Aucun résultat brut de vérification n'est conservé ici : les attestations
 récupérées (1,6 à 2,2 Mo) sont temporaires, ignorées par Git et peuvent être
