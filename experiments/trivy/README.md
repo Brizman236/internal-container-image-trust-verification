@@ -27,7 +27,7 @@ exclus par les motifs du `.gitignore` racine. Les noms exacts ci-dessus sont
 ceux de l'expérience ; les scripts de `security/scripts/` utilisent
 `.lab-artifacts/trivy/` par défaut.
 
-> **Statut.** Exemple expérimental local, pas une sortie de pipeline et pas une
-> décision d'acceptation. L'image scannée présentait 62 vulnérabilités `HIGH`
+> **Statut.** Exemple expérimental local, pas une sortie du workflow CI et pas
+> une décision d'acceptation. L'image scannée présentait 62 vulnérabilités `HIGH`
 > (voir la fiche d'expérience) ; selon la politique validée, une telle image
 > serait refusée, mais aucun moteur de politique automatique n'est implémenté.

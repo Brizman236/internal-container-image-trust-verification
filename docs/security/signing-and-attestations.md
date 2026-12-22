@@ -10,9 +10,12 @@ Il repose sur les décisions validées `ARCH-PRV-01`, `ARCH-PRV-02`,
 `ARCH-PRV-03`, `ARCH-SBOM-01`, `ARCH-SBOM-02`, `ARCH-VULN-01` et `ARCH-VULN-02`,
 et distingue la politique de provenance `ARCH-PRV-04`, encore **proposée**.
 
-> **Statut.** Aucun pipeline de signature ou d'attestation automatique n'est
-> implémenté. Les éléments observés localement sont des expériences
-> pédagogiques.
+> **Statut.** Un workflow unique (`.github/workflows/ci.yml`) est présent depuis
+> le 22 décembre 2026, mais il n'est **pas validé** et aucun run réussi n'est
+> consigné. Il contient des étapes Cosign et `actions/attest@v4` dont les
+> paramètres effectifs (keyless, types de prédicats, valeurs par défaut,
+> épinglage) ne sont pas validés. Les éléments observés localement restent des
+> expériences pédagogiques.
 
 ## 2. Qui signe quoi, et avec quel mécanisme ?
 
@@ -104,7 +107,12 @@ même si elle contient des champs crédibles.
   l'identité du workflow ; il vérifie ensuite le sujet (digest), le type SLSA
   Provenance v1 et les champs selon la politique.
 
-Ces mécanismes ne sont pas intégrés dans un workflow du dépôt à ce jour.
+**État observé du workflow actuel (non validé).** Le workflow contient une étape
+`actions/attest@v4` avec `subject-name`, `subject-digest`,
+`push-to-registry: true` et `create-storage-record: false`, sans
+`predicate-type` explicite. L'action n'est pas épinglée par commit SHA. Aucun
+run réussi ni vérification de provenance n'est consigné ; ces mécanismes ne
+sont donc pas validés comme opérationnels.
 
 ### 4.4 Politique stricte proposée (`ARCH-PRV-04`)
 
@@ -171,6 +179,15 @@ Avantages attendus : pas de clé privée de longue durée dans le dépôt ou les
 secrets CI, identité liée au contexte d'exécution, rotation implicite par
 certificat éphémère.
 
+**État observé du workflow actuel (non validé).** Le workflow contient
+`cosign sign --yes` sur `IMAGE@digest`, puis `cosign attest --yes --type cyclonedx`
+sur `sbom.cdx.json` et `cosign attest --yes --type vuln` sur
+`trivy-report.json`. Aucune clé privée explicite ni configuration Sigstore n'est
+fournie ; ces commandes s'en remettent aux valeurs par défaut de l'outil et de
+l'action `sigstore/cosign-installer@v4.1.4`, qui n'est pas épinglée par SHA.
+Aucun run réussi, aucune vérification cryptographique d'une signature produite
+et aucune validation du mode keyless ne sont consignés.
+
 ### 5.3 Points ouverts liés à Sigstore et à la confidentialité
 
 Les questions suivantes ne sont pas résolues :
@@ -184,10 +201,15 @@ Les questions suivantes ne sont pas résolues :
 - disponibilité et dépendance à des services Sigstore publics ou privés ;
 - compatibilité du registre cible (GHCR à confirmer) pour l'attachement et la
   récupération des signatures/attestations ;
-- format exact de l'attestation de vulnérabilités et de son prédicat.
+- format exact de l'attestation de vulnérabilités et de son prédicat : le
+  prédicat personnalisé expérimental diffère du type natif `vuln` employé par le
+  workflow actuel ;
+- choix et vérification effective des valeurs par défaut de `actions/attest@v4`
+  (dont le `predicate-type` non explicite dans le workflow).
 
-Ces sujets devront être tranchés avant l'implémentation ; ils ne doivent pas être
-présentés comme déjà résolus.
+Ces sujets devront être tranchés avant l'implémentation ou la validation ; le
+workflow actuel ne les résout pas et ne doit pas être présenté comme les ayant
+résolus.
 
 ## 6. Modèle de vérification des signatures et attestations
 

@@ -135,9 +135,9 @@ registre ou de plateforme de politiques.
 
 ## 6. Architecture conceptuelle cible
 
-Le schéma suivant distingue la **cible d'architecture** (non implémentée à ce
-jour) de la **vérification future suspendue**. Les preuves sont toutes rattachées
-au digest exact de l'image.
+Le schéma suivant distingue la **cible d'architecture** (non validée à ce jour)
+de la **vérification future suspendue**. Les preuves sont toutes rattachées au
+digest exact de l'image.
 
 ```mermaid
 flowchart TB
@@ -147,7 +147,7 @@ flowchart TB
     MAIN["Fusion dans main<br/>publication officielle"]
   end
 
-  subgraph CI["Chaîne CI cible — GitHub Actions (non implémentée)"]
+  subgraph CI["Chaîne CI cible — GitHub Actions (cible non validée)"]
     CHECKS["Contrôles qualité et sécurité"]
     BK["BuildKit<br/>construction uniquement"]
     DIGEST["Digest exact de l'image"]
@@ -192,22 +192,25 @@ flowchart TB
   DEC -.->|"aucun déploiement dans le Lab"| STOP["Arrêt à la décision"]
 ```
 
-> **Statut.** Aucun workflow `.github/workflows` n'existe dans le dépôt à la
-> date de rédaction. Les composants de cette figure décrivent l'architecture
-> cible et les responsabilités décidées, pas un pipeline en fonctionnement.
+> **Statut.** La figure décrit l'architecture **cible** et les responsabilités
+> décidées. Un workflow unique (`.github/workflows/ci.yml`) est présent depuis le
+> 22 décembre 2026, mais il n'est ni validé ni couvert par un run réussi
+> consigné ; il ne réalise pas encore les deux parcours ni l'ordre logique
+> représentés ici. Voir [`ci-architecture.md`](ci-architecture.md) §9 et
+> [`../pipelines/github-actions.md`](../pipelines/github-actions.md) §5.
 
 ## 7. Composants et interactions
 
 | Composant | Problème auquel il répond | Rôle dans le Lab | Interactions principales | Limites / points ouverts |
 |---|---|---|---|---|
-| **GitHub** | Héberger et tracer le code source, les workflows et les configurations. | Source de vérité du dépôt et des révisions. | Fournit le commit, les workflows et l'identité OIDC GitHub Actions. | Les noms d'organisation, de dépôt et de workflows ne sont pas définis dans ce corpus. |
-| **GitHub Actions** | Exécuter les contrôles et la publication de façon reproductible. | Orchestrer la CI cible : contrôles PR, publication après fusion dans `main`. | Déclenche BuildKit, Syft, Trivy, GitHub Artifact Attestations et Cosign. | Aucun workflow n'est implémenté ni testé ; la configuration reste à écrire. |
-| **BuildKit** | Construire des images OCI à partir du dépôt. | Moteur de construction cible. | Produit l'image et permet d'obtenir son digest. | Ne doit pas être la source officielle du SBOM ni de la provenance dans la cible. |
-| **Syft** | Rendre explicites les composants logiciels d'une image. | Générer le SBOM CycloneDX JSON. | Analyse l'image construite ; le SBOM est signé par Cosign et rattaché au digest. | Non intégré dans un pipeline ; le format cible est décidé mais le mécanisme de publication reste à définir. |
-| **GitHub Artifact Attestations** | Établir une provenance authentifiée liant le workflow, le commit et l'image. | Produire la provenance SLSA Provenance v1. | Lié à l'identité OIDC du workflow GitHub Actions. | Non intégré ; la politique stricte de vérification (`ARCH-PRV-04`) est proposée. |
-| **Trivy** | Détecter les vulnérabilités connues dans l'image. | Analyse officielle en CI et production du rapport de vulnérabilités. | Reçoit le digest exact ; le rapport/prédicat est signé par Cosign. | Ne pas relancer en CD dans la cible ; résultat limité aux connaissances de la base au moment du scan. |
-| **Cosign** | Prouver l'intégrité et l'origine d'une signature sur un digest. | Signer l'image, le SBOM et l'attestation de vulnérabilités. | Cible keyless avec identité OIDC GitHub. | Ne remplace pas la provenance GitHub ; les questions de transparence, de confidentialité et de configuration du registre restent ouvertes. |
-| **Registre OCI** | Stocker et distribuer les images et les preuves. | Héberger images et preuves associées (GHCR proposé). | Reçoit les artefacts de la CI ; la CD future récupère par digest. | `ARCH-REG-01` à confirmer ; `localhost:5000` n'est qu'un choix local historique. |
+| **GitHub** | Héberger et tracer le code source, les workflows et les configurations. | Source de vérité du dépôt et des révisions. | Fournit le commit, les workflows et l'identité OIDC GitHub Actions. | Un workflow unique est présent ; les noms d'organisation, de dépôt et de workflows cibles ne sont pas validés dans ce corpus. |
+| **GitHub Actions** | Exécuter les contrôles et la publication de façon reproductible. | Orchestrer la CI cible : contrôles PR, publication après fusion dans `main`. | Déclenche BuildKit, Syft, Trivy, GitHub Artifact Attestations et Cosign. | Un workflow existe (`ci.yml`, déclenchement manuel) mais n'est ni validé ni testé par un run consigné ; il ne réalise pas les deux parcours cibles. |
+| **BuildKit** | Construire des images OCI à partir du dépôt. | Moteur de construction cible. | Produit l'image et permet d'obtenir son digest. | Étape présente dans le workflow actuel (non validée) ; ne doit pas être la source officielle du SBOM ni de la provenance dans la cible. |
+| **Syft** | Rendre explicites les composants logiciels d'une image. | Générer le SBOM CycloneDX JSON. | Analyse l'image construite ; le SBOM est signé par Cosign et rattaché au digest. | Décidé (`ARCH-SBOM-01`) ; étape `anchore/sbom-action@v0` présente dans le workflow non validé ; le mécanisme de publication/découverte reste à définir. |
+| **GitHub Artifact Attestations** | Établir une provenance authentifiée liant le workflow, le commit et l'image. | Produire la provenance SLSA Provenance v1. | Lié à l'identité OIDC du workflow GitHub Actions. | Décidé (`ARCH-PRV-01`) ; étape `actions/attest@v4` présente sans `predicate-type` explicite dans le workflow non validé ; la politique `ARCH-PRV-04` est proposée. |
+| **Trivy** | Détecter les vulnérabilités connues dans l'image. | Analyse officielle en CI et production du rapport de vulnérabilités. | Reçoit le digest exact ; le rapport/prédicat est signé par Cosign. | Étape présente dans le workflow non validé (JSON, non bloquante, sur tag local avant digest) ; métadonnées de base et politique non appliquées ; ne pas relancer en CD dans la cible. |
+| **Cosign** | Prouver l'intégrité et l'origine d'une signature sur un digest. | Signer l'image, le SBOM et l'attestation de vulnérabilités. | Cible keyless avec identité OIDC GitHub. | Étapes de signature/attestation présentes dans le workflow non validé, sans clé explicite ; ne remplace pas la provenance GitHub ; transparence, confidentialité et configuration du registre restent ouvertes. |
+| **Registre OCI** | Stocker et distribuer les images et les preuves. | Héberger images et preuves associées (GHCR proposé). | Reçoit les artefacts de la CI ; la CD future récupère par digest. | Workflow poussant vers `ghcr.io/brizman236/<service>` (non validé) ; `ARCH-REG-01` à confirmer ; `localhost:5000` n'est qu'un choix local historique. |
 | **Vérificateur futur (CD)** | Décider si une image satisfait la politique. | Vérifier les preuves, l'identité, le digest et la fraîcheur, puis décider. | Lit le registre, n'exécute pas Trivy dans la cible. | Mécanisme suspendu et non implémenté ; la vérification indépendante est une exigence validée. |
 
 ## 8. État réel du dépôt et de l'implémentation
@@ -218,7 +221,8 @@ La documentation distingue trois niveaux qu'il ne faut pas confondre :
 |---|---|---|
 | **Application de démonstration** | `service_requests/`, `service_documents/`, `service_notifications/`, `shared/`, `scripts/`, `tests/`, `Dockerfile`, `compose.yaml` | Implémentée et testée localement (35 tests documentés ; contrôles `make check` et Docker Compose rapportés lors des validations antérieures). |
 | **Expérimentations locales** | `security/`, `experiments/`, `docs/experiments/` | Réalisées localement : clés Cosign, signature/vérification locale, expérience BuildKit, scan Trivy, prédicat et contrôles structurels. Ce ne sont pas des pipelines. |
-| **Pipelines CI/CD automatisés** | `docs/pipelines/` | **Non implémentés, non testés.** Aucun fichier `.github/workflows` n'est présent dans le dépôt. |
+| **Pipelines CI/CD automatisés** | `.github/workflows/ci.yml`, `docs/pipelines/` | **Workflow unique présent, non validé.** Déclenchement `workflow_dispatch` seul, job unique avec matrice des trois services, étapes Buildx, Syft, Trivy, GHCR, Cosign et `actions/attest@v4`. Aucun run réussi ni preuve récupérée n'est consigné ; les parcours Pull Request et publication après fusion `main` restent cibles non implémentées. |
+| **Workflow actuel — détail** | `.github/workflows/ci.yml` | Construit localement (`linux/amd64`), génère SBOM et rapport Trivy sur le tag local `sha-<commit>`, pousse `sha-<commit>` et `latest` avant de résoudre le digest, puis signe/atteste le digest. Trivy est non bloquant ; métadonnées de base et politique non appliquées ; actions non épinglées par SHA. |
 
 Autres constats de vérification :
 
@@ -228,7 +232,9 @@ Autres constats de vérification :
 - Les rapports Trivy complets, prédicats complets, logs et attestations récupérées
   ne sont pas versionnés ; seuls de petits exemples non sensibles sont conservés
   sous `experiments/`.
-- Aucun fichier de workflow GitHub Actions n'est présent.
+- Le workflow `.github/workflows/ci.yml` a été ajouté par les commits `239e434`
+  à `b4e6022` du 22 décembre 2026 ; il contredit les anciennes affirmations
+  d'absence de workflow et ses choix restent à confirmer.
 
 ## 9. Documents liés
 

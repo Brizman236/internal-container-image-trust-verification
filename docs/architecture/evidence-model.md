@@ -7,10 +7,12 @@ différentes preuves qui l'accompagnent. Il précise ce que chaque preuve permet
 d'établir, ce qu'elle ne permet pas d'établir, et les contrôles attendus lors de
 la vérification future.
 
-> **Statut.** Le modèle décrit est une **cible d'architecture**. Aucun pipeline
-> ne produit aujourd'hui ces preuves de façon automatisée. Les éléments observés
-> lors des expériences locales sont signalés comme tels et ne constituent pas
-> une implémentation.
+> **Statut.** Le modèle décrit est une **cible d'architecture**. Un workflow
+> unique (`.github/workflows/ci.yml`) est présent depuis le 22 décembre 2026,
+> mais il n'est pas validé et aucun run réussi n'est consigné. Ses étapes
+> (Buildx, Syft, Trivy, GHCR, Cosign, `actions/attest@v4`) ne suffisent pas à
+> établir la conformité à la cible. Les éléments observés lors des expériences
+> locales sont signalés comme tels et ne constituent pas une implémentation.
 
 ## 2. Identité de l'image : digest et tag
 
@@ -26,8 +28,10 @@ ghcr.io/OWNER/REPOSITORY/IMAGE@sha256:<digest>
 ```
 
 Les segments `OWNER`, `REPOSITORY` et `IMAGE` sont des espaces réservés : le choix
-GHCR (`ARCH-REG-01`) reste **à confirmer**. `localhost:5000` a été utilisé dans
-les expériences locales historiques et n'est pas le registre cible.
+GHCR (`ARCH-REG-01`) reste **à confirmer**. Le workflow actuel, non validé,
+utilise `ghcr.io/brizman236/<service>`, sans segment `REPOSITORY`, ce qui ne
+vaut pas confirmation de ce choix. `localhost:5000` a été utilisé dans les
+expériences locales historiques et n'est pas le registre cible.
 
 ### 2.2 Pourquoi un tag ne suffit pas
 
@@ -42,8 +46,8 @@ confiance**. Toutes les preuves doivent désigner le digest exact.
 Une image peut être publiée sous forme d'index OCI référençant plusieurs
 manifests. Le choix du digest cible (index ou manifest) et la cohérence des
 preuves pour une éventuelle image multi-architecture ne sont pas tranchés dans
-ce corpus. L'expérimentation locale a porté sur un manifest d'image unique
-(`linux/amd64`).
+ce corpus. L'expérimentation locale et le workflow actuel utilisent un manifest
+d'image unique (`linux/amd64`), configuration du workflow qui n'est pas validée.
 
 ## 3. Les trois preuves principales et leurs questions
 
@@ -179,6 +183,12 @@ digest ne doit pas être acceptée.
   workflow. Il ne faut pas présenter Cosign et GitHub Artifact Attestations comme
   un mécanisme unique interchangeable.
 
+Dans le workflow actuel non validé, Cosign exécute `cosign sign` sur l'image et
+`cosign attest` avec les types natifs `cyclonedx` et `vuln` ; GitHub Artifact
+Attestations est invoqué via `actions/attest@v4` sans `predicate-type` explicite.
+La présence de ces étapes ne prouve ni leur exécution réussie, ni la conformité
+des formats, ni la validité cryptographique des preuves produites.
+
 ## 6. Fraîcheur et temps
 
 La fraîcheur est une propriété essentielle de l'attestation de vulnérabilités.
@@ -226,15 +236,28 @@ récent reste une photographie historique de l'état connu de l'image.
 
 La cible prévoit la publication de l'image et de ses preuves dans un registre OCI
 (GHCR à confirmer). Le mécanisme concret de publication et de découverte des
-preuves (attachements OCI, références, conventions de nommage, rétention) n'est
-pas encore défini. Les éléments à trancher comprennent :
+preuves (attachements OCI, références, conventions de nommage, rétention,
+renouvellement) n'est pas encore défini. Les éléments à trancher comprennent :
 
 - le registre et les permissions de publication (`ARCH-REG-01`) ;
 - le format exact d'attachement du SBOM, de la provenance et de l'attestation de
   vulnérabilités au digest ;
 - la convention de récupération par la future CD ;
-- la conservation et l'audit des preuves ;
+- la conservation, le remplacement et l'audit des preuves ;
+- le renouvellement ou la ré-attestation après expiration de la fenêtre de
+  24 heures ;
+- le traitement des erreurs techniques, des bases indisponibles ou incomplètes ;
 - la gestion des signatures et des certificats éphémères.
+
+**État observé du workflow actuel (non validé).** Le workflow pousse les tags
+`sha-<commit>` et `latest` vers `ghcr.io/brizman236/<service>`, puis résout le
+digest après le push avec `docker image inspect` et `RepoDigests[0]`. Il signe
+et atteste ensuite `IMAGE@digest` avec Cosign, et invoque `actions/attest@v4`
+avec `push-to-registry: true` et `create-storage-record: false`. Les tags
+mutables sont donc publiés avant les preuves, le SBOM et le rapport Trivy sont
+produits avant la résolution du digest, et aucun test de récupération ou de
+découverte n'est consigné. Ces choix ne sont pas validés ; ils ne remplacent pas
+la définition du mécanisme cible.
 
 En attendant, les expériences locales montrent que les preuves peuvent être
 publiées et récupérées dans un registre OCI local, mais ce mode n'est pas la

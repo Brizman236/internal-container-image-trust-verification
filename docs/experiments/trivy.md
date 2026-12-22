@@ -9,8 +9,9 @@ digest.
 
 > **Statut : expérience locale techniquement réussie, mais image non conforme à
 > la politique de sécurité.** Les résultats sont historiques et ne représentent
-> pas l'état de sécurité actuel du projet. Aucun pipeline ni moteur de décision
-> automatique n'est implémenté.
+> pas l'état de sécurité actuel du projet. Cette expérience n'est pas un
+> pipeline ; le workflow GitHub Actions séparé (`.github/workflows/ci.yml`) n'est
+> pas validé et aucun moteur de décision automatique n'est implémenté.
 
 ## 2. Outils et environnement
 
@@ -23,7 +24,7 @@ digest.
 | Image scannée | `localhost:5000/sourcecode-requests@sha256:c11f58c011084644e45ddc9ffc6a3791161f22dae80ce5602d99b3e9c3f5a0e1` |
 | Système détecté dans l'image | Debian 13.8 |
 | Groupes de résultats | 2 : paquets OS Debian (258 vulnérabilités) et paquets Python (10 vulnérabilités) |
-| Contexte | Manipulation locale pédagogique, sans pipeline |
+| Contexte | Manipulation locale pédagogique, hors pipeline |
 
 Le registre `localhost:5000` est un choix local historique, pas le registre
 cible.
@@ -151,7 +152,10 @@ il doit être emballé dans une attestation signée par Cosign (expérience
 complémentaire dans [`verification.md`](verification.md)). Le prédicat contient
 les éléments nécessaires à la fraîcheur et à la lecture, mais l'extraction des
 métadonnées depuis un **log debug** est fragile et ne doit pas être figée comme
-méthode de pipeline.
+méthode de pipeline. Le workflow actuel non validé utilise à la place
+`cosign attest --yes --type vuln` sur le rapport JSON brut, sans prédicat
+personnalisé ni collecte explicite des métadonnées de base ; l'écart de format
+reste à trancher.
 
 ### 5.4 Trivy exclusivement en CI
 
@@ -163,11 +167,14 @@ politique de sévérité (`ARCH-VULN-02`).
 ## 6. Limites de l'expérience
 
 - Commande exacte de scan non journalisée.
-- Expérience strictement locale : pas de pipeline, pas de publication officielle
+- Expérience strictement locale : hors pipeline, pas de publication officielle
   de preuves, pas de signature automatique, pas de vérification indépendante.
+  Un workflow GitHub Actions existe séparément, mais il n'est pas validé et
+  n'est pas issu de cette expérience.
 - Extraction des métadonnées dépendante du format du log debug.
 - Format de prédicat propre au Lab, non standard et potentiellement à faire
-  évoluer.
+  évoluer ; il diffère du type natif `vuln` utilisé par le workflow actuel non
+  validé, et le format cible n'est pas tranché.
 - Les gros fichiers (rapport, prédicat, log) ne sont pas versionnés ; seuls des
   extraits non sensibles sont conservés.
 - Les dates et chiffres sont historiques (2026-12-18) et ne doivent pas être

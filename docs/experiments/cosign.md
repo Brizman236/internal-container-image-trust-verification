@@ -133,7 +133,9 @@ sont documentés dans [`verification.md`](verification.md).
   preuve.
 - Clé statique unique, sans coffre, rotation ni révocation.
 - Ancre de confiance expérimentale non transposable en production.
-- Aucune intégration dans un pipeline GitHub Actions.
+- Ces expériences ne sont pas intégrées au workflow GitHub Actions actuel
+  (`.github/workflows/ci.yml`, non validé) ; celui-ci contient ses propres étapes
+  Cosign sans clé explicite.
 - Le mode keyless cible, les services de transparence et la confidentialité des
   métadonnées exposées ne sont pas encore configurés ni validés.
 - La signature ne remplace ni la provenance GitHub Artifact Attestations ni la

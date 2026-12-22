@@ -5,9 +5,11 @@ comprendre et tester les mécanismes de signature, d'attestation, de constructio
 et d'analyse de vulnérabilités. Il ne décrit ni l'architecture cible ni un
 pipeline implémenté.
 
-> **Statut.** Aucun workflow GitHub Actions ni pipeline CI/CD automatisé
-> n'existe. Les scripts et résultats décrits ici sont expérimentaux et
-> pédagogiques ; ils ne constituent pas des composants de pipeline validés.
+> **Statut.** Les scripts et résultats décrits ici sont **expérimentaux et
+> pédagogiques** ; ils ne constituent pas des composants validés de pipeline. Un
+> workflow GitHub Actions existe séparément (`.github/workflows/ci.yml`, non
+> validé, sans run réussi consigné) ; ces expériences ne sont pas intégrées à ce
+> workflow et ne prouvent pas son fonctionnement.
 
 ## Documents canoniques
 

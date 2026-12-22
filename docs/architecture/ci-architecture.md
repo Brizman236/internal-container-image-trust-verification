@@ -7,13 +7,18 @@ construction des images, production des preuves, signature et publication dans
 un registre OCI. Il précise la séparation entre les contrôles de Pull Request et
 la publication officielle après fusion dans `main`.
 
-> **Statut : conception cible non implémentée.**
-> Le dépôt ne contient aucun fichier `.github/workflows`. Aucun workflow
-> GitHub Actions, aucun pipeline automatisé et aucune publication automatique
-> d'image ne sont en fonctionnement. Les étapes décrites ici sont des
-> responsabilités et des flux logiques à implémenter ; les noms de workflows, de
-> jobs, de branches de publication et d'organisation GitHub ne sont pas définis
-> dans ce document.
+> **Statut : conception cible non validée.**
+> Un workflow unique [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
+> est présent depuis le 22 décembre 2026, mais il n'est **pas validé** et aucun
+> run réussi n'est consigné. Il suit un déclenchement manuel et un ordre propre,
+> décrits au §9 et dans
+> [`../pipelines/github-actions.md`](../pipelines/github-actions.md) §5. Les
+> étapes ci-dessous décrivent la cible et les responsabilités à implémenter ou à
+> valider ; les noms de workflows, de jobs, de branches de publication et
+> d'organisation GitHub ne sont pas définis dans ce document.
+>
+> L'existence de ce workflow ne rend aucune décision proposée ou à confirmer
+> applicable et ne transforme pas ses choix en architecture validée.
 
 Le registre cible proposé est GHCR (`ARCH-REG-01`), **à confirmer**. La référence
 envisagée est `ghcr.io/OWNER/REPOSITORY/IMAGE` ; `OWNER` et `REPOSITORY` sont des
@@ -24,14 +29,14 @@ locales historiques.
 
 | Composant | Responsabilité dans la CI cible | Sortie / preuve | État actuel |
 |---|---|---|---|
-| **GitHub** | Héberger le code, les workflows et les configurations versionnées. | Commit source, définitions de workflows, identité OIDC. | Dépôt présent ; aucun workflow CI présent. |
-| **GitHub Actions** | Exécuter les contrôles, la construction, la génération des preuves et la publication. | Jobs, journaux, artefacts de workflow. | Non implémenté. |
-| **BuildKit** | Construire les images OCI à partir du dépôt. | Image et digest. | Moteur retenu ; expérience locale historique réalisée avec Buildx/BuildKit. |
-| **Syft** | Générer le SBOM de l'image construite. | SBOM **CycloneDX JSON**. | Décidé (`ARCH-SBOM-01`) ; non intégré à un pipeline. |
-| **GitHub Artifact Attestations** | Produire la provenance authentifiée de la construction. | Provenance **SLSA Provenance v1**. | Décidé (`ARCH-PRV-01`) ; non intégré. |
-| **Trivy** | Analyser les vulnérabilités en CI et fournir les métadonnées de base. | Rapport JSON et éléments du prédicat de vulnérabilités. | Expérience locale réalisée ; non intégré à un pipeline. |
-| **Cosign** | Signer l'image, le SBOM et l'attestation de vulnérabilités. | Signatures Cosign. | Décidé (`ARCH-PRV-02`) ; expériences locales par clé ; cible keyless non implémentée. |
-| **Registre OCI** | Stocker et distribuer l'image et les preuves. | Référence par digest et preuves attachées. | GHCR à confirmer ; registres locaux utilisés seulement en expérimentation. |
+| **GitHub** | Héberger le code, les workflows et les configurations versionnées. | Commit source, définitions de workflows, identité OIDC. | Dépôt et workflow `.github/workflows/ci.yml` présents ; identités et noms cibles non fixés. |
+| **GitHub Actions** | Exécuter les contrôles, la construction, la génération des preuves et la publication. | Jobs, journaux, artefacts de workflow. | Workflow unique présent (déclenchement manuel, job `build-and-push`) ; non validé, aucun run réussi consigné. |
+| **BuildKit** | Construire les images OCI à partir du dépôt. | Image et digest. | Moteur retenu ; expérience locale historique ; étape `docker/build-push-action@v6` présente dans le workflow actuel, non validée. |
+| **Syft** | Générer le SBOM de l'image construite. | SBOM **CycloneDX JSON**. | Décidé (`ARCH-SBOM-01`) ; étape `anchore/sbom-action@v0` présente dans le workflow actuel, non validée. |
+| **GitHub Artifact Attestations** | Produire la provenance authentifiée de la construction. | Provenance **SLSA Provenance v1**. | Décidé (`ARCH-PRV-01`) ; étape `actions/attest@v4` présente sans `predicate-type` explicite, non validée. |
+| **Trivy** | Analyser les vulnérabilités en CI et fournir les métadonnées de base. | Rapport JSON et éléments du prédicat de vulnérabilités. | Décidé (`ARCH-VULN-01`) ; étape `aquasecurity/trivy-action@v0.36.0` présente (JSON non bloquant), métadonnées de base non collectées explicitement, non validée. |
+| **Cosign** | Signer l'image, le SBOM et l'attestation de vulnérabilités. | Signatures Cosign. | Décidé (`ARCH-PRV-02`) ; étapes `cosign sign` et `cosign attest` (`cyclonedx`, `vuln`) présentes sans clé explicite ; cible keyless non validée. |
+| **Registre OCI** | Stocker et distribuer l'image et les preuves. | Référence par digest et preuves attachées. | GHCR à confirmer ; le workflow pousse vers `ghcr.io/brizman236/<service>` (non confirmé) ; registres locaux utilisés seulement en expérimentation. |
 
 ### 2.1 Ce que BuildKit ne fait pas dans la cible
 
@@ -101,8 +106,9 @@ flowchart TD
 > **Précisions.** Le traitement exact des résultats Trivy en Pull Request (seuils
 > bloquants, revue manuelle) reste à préciser lors de l'implémentation de la
 > politique de workflow. Les rapports de Pull Request ne constituent pas
-> l'attestation officielle de vulnérabilités de l'image publiée. Aucune étape
-> ci-dessus n'est actuellement automatisée dans le dépôt.
+> l'attestation officielle de vulnérabilités de l'image publiée. Le workflow
+> actuel ne réalise pas ce parcours Pull Request : il ne dispose d'aucun
+> déclencheur de Pull Request ni des contrôles associés.
 
 ## 5. Parcours de publication officielle après fusion dans `main`
 
@@ -134,12 +140,13 @@ preuves nécessaires à leur vérification ultérieure. Toutes les preuves doive
     confirmer).
 12. Conservation des digests publiés comme références de vérification.
 
-> **Ordre et modalités.** L'ordre ci-dessus est un ordre logique. Le moment exact
-> de la publication de l'image par rapport à la génération et à la signature des
-> preuves (par exemple construction locale puis publication, ou publication par
-> digest puis attachement des preuves) reste à définir lors de l'implémentation.
-> Quelle que soit la stratégie, les preuves doivent désigner un digest stable et
-> exact.
+> **Ordre et modalités.** L'ordre ci-dessus est un ordre logique cible. Le
+> moment exact de la publication de l'image par rapport à la génération et à la
+> signature des preuves reste à définir et à valider. Le workflow actuel, non
+> validé, suit un ordre différent : construction locale, Syft puis Trivy sur le
+> tag local, push des tags, résolution du digest, puis signature/attestations et
+> provenance. Quelle que soit la stratégie retenue, les preuves doivent désigner
+> un digest stable et exact.
 
 ```mermaid
 sequenceDiagram
@@ -168,7 +175,7 @@ sequenceDiagram
   C-->>A: Signatures
   A->>R: Publier image + preuves liées au digest
   R-->>A: Références publiées / digests
-  Note over A,R: Cible non implémentée — aucun workflow n'existe dans le dépôt
+  Note over A,R: Cible non validée — le workflow actuel suit un déclenchement manuel et un ordre différent
 ```
 
 ### 5.3 Preuves produites
@@ -229,8 +236,15 @@ transparence Sigstore restent à évaluer.
 - **Référence envisagée** : `ghcr.io/OWNER/REPOSITORY/IMAGE@sha256:<digest>`.
 - **Historique local** : `localhost:5000` a servi aux expériences locales ; il ne
   doit pas être présenté comme le registre de l'architecture cible.
-- **Mécanisme d'attachement des preuves** : à définir (conventions OCI,
-  références, stockage des signatures et attestations).
+- **Mécanisme d'attachement des preuves** : à définir pour la cible
+  (conventions OCI, références, stockage des signatures et attestations).
+- **État observé du workflow actuel (non validé)** : `IMAGE` vaut
+  `ghcr.io/brizman236/<service>` ; le workflow se connecte avec
+  `github.actor` et `secrets.GITHUB_TOKEN`, dispose de `packages: write` et
+  pousse les tags `sha-<commit>` et `latest` avant de résoudre le digest. Ce
+  format ne comporte pas de segment `REPOSITORY` comme le placeholder et ne vaut
+  pas confirmation de `ARCH-REG-01`. Aucun run réussi, aucune vérification des
+  permissions/visibilité ni aucun test de récupération ne sont consignés.
 
 ## 8. Séparation avec la future CD
 
@@ -240,7 +254,7 @@ indépendamment.
 
 ```mermaid
 flowchart TB
-  subgraph CI["CI — cible actuelle (non implémentée)"]
+  subgraph CI["CI — cible actuelle (non validée)"]
     PROD["Construire<br/>Produire les preuves<br/>Signer<br/>Publier"]
   end
 
@@ -293,28 +307,43 @@ indépendante, puis de rouvrir une décision sur son environnement d'exécution
 | Élément | État réel |
 |---|---|
 | Application FastAPI et Docker Compose local | Implémentés et testés localement. |
-| Workflows GitHub Actions | **Absents** — aucun fichier `.github/workflows`. |
-| BuildKit en pipeline | Non intégré ; expérience locale historique. |
-| Syft / CycloneDX en pipeline | Non intégré ; cible décidée. |
-| GitHub Artifact Attestations | Non intégré ; cible décidée. |
-| Trivy en pipeline | Non intégré ; expériences locales et scripts structurels. |
-| Cosign en pipeline | Non intégré ; expériences locales par clé. |
-| Publication automatique dans GHCR | Non implémentée ; GHCR à confirmer. |
+| Workflow GitHub Actions `.github/workflows/ci.yml` | **Présent, non validé** : déclenchement `workflow_dispatch` seul, job unique `build-and-push` avec matrice `requests` / `documents` / `notifications`, `fail-fast: false`, sans règle `concurrency` ; aucun run réussi consigné. |
+| Permissions du workflow | Permissions globales `contents: read`, `packages: write`, `id-token: write`, `attestations: write`, `artifact-metadata: write`, héritées par toutes les instances de la matrice. |
+| BuildKit en workflow | Étape `docker/build-push-action@v6` présente : construction locale `linux/amd64` par cible, `push: false`, `load: true`, tags `latest` et `sha-<commit>`, labels OCI ; non validée. Expérience locale historique distincte. |
+| Syft / CycloneDX en workflow | Étape `anchore/sbom-action@v0` présente : `cyclonedx-json`, sortie `sbom.cdx.json`, à partir du tag local `sha-<commit>` avant push/digest ; non validée. |
+| GitHub Artifact Attestations | Étape `actions/attest@v4` présente (`push-to-registry: true`, `create-storage-record: false`), sans `predicate-type` explicite ; non validée. |
+| Trivy en workflow | Étape `aquasecurity/trivy-action@v0.36.0` présente : JSON, `scan-type: image`, `ignore-unfixed: false`, toutes sévérités, `version: latest`, sur tag local avant digest ; aucun `exit-code` ni gate ; métadonnées de base/prédicat non collectés explicitement ; non validée. |
+| Cosign en workflow | Étapes `cosign sign --yes`, `cosign attest --yes --type cyclonedx` et `cosign attest --yes --type vuln` présentes, sans clé explicite ni configuration Sigstore explicite ; action d'installation non épinglée par SHA ; non validée. |
+| Publication dans GHCR | Code de connexion et de push présent vers `ghcr.io/brizman236/<service>` (tags `sha-<commit>` et `latest`) ; `ARCH-REG-01` reste à confirmer ; aucun run réussi ni test de récupération. |
 | Vérification indépendante CD | Non implémentée ; mécanisme de livraison suspendu. |
 
-### 9.2 Points de conception à trancher avant implémentation
+### 9.2 Points de conception à trancher avant validation ou implémentation
 
-1. Confirmer GHCR (`ARCH-REG-01`) et les permissions de publication.
-2. Définir l'organisation, le dépôt, les workflows et les identités OIDC
-   autorisés.
-3. Définir les déclencheurs, jobs, dépendances et règles de concurrence des
-   workflows Pull Request et `main`.
-4. Définir les contrôles requis (tests, SAST, SCA, secrets, seuils Trivy en PR).
-5. Définir les modalités de signature keyless Cosign (transparence, TSA,
+1. **Statut du workflow actuel** : le considérer comme une implémentation
+   expérimentale non validée à corriger, ou comme une première implémentation
+   officielle à valider ? Faut-il conserver `workflow_dispatch` seul ou
+   rétablir `push` sur `main` et/ou les Pull Requests ? Comment interdire un
+   lancement manuel hors `main` ?
+2. Confirmer GHCR (`ARCH-REG-01`), le namespace (`ghcr.io/brizman236/<service>`
+   ou `ghcr.io/OWNER/REPOSITORY/IMAGE`), la visibilité des packages,
+   l'authentification et les permissions de publication.
+3. Définir les déclencheurs, jobs, dépendances, la matrice et le comportement
+   des échecs (`fail-fast`, atomicité) ainsi que les règles de concurrence des
+   parcours Pull Request et `main`.
+4. Définir les contrôles requis (tests, SAST, SCA, secrets, seuils Trivy en PR)
+   et la position du blocage `CRITICAL`/`HIGH` en CI par rapport à un refus
+   prononcé par la future CD.
+5. Arrêter les permissions minimales par job, la protection de `main`,
+   l'épinglage des actions par SHA et les versions d'outils (dont Trivy).
+6. Définir le déclenchement et les identités OIDC autorisées, puis valider et
+   formaliser la politique de provenance `ARCH-PRV-04`.
+7. Définir les modalités de signature keyless Cosign (transparence, TSA,
    confidentialité, vérification de l'émetteur et du workflow).
-6. Valider et formaliser la politique de provenance `ARCH-PRV-04`.
-7. Définir le format et l'emplacement des preuves dans le registre OCI,
-   notamment l'attestation de vulnérabilités.
-8. Implémenter et tester les refus pour preuve absente, invalide, incohérente,
-   périmée ou non conforme.
-9. Définir la stratégie de conservation, de rotation et d'audit.
+8. Définir le format et l'emplacement des preuves dans le registre OCI, la
+   politique de tags, l'ordre publication/preuves, le traitement des erreurs
+   techniques, le renouvellement et l'attestation de vulnérabilités (JSON/SARIF,
+   prédicat personnalisé ou type natif).
+9. Implémenter et tester les refus pour preuve absente, invalide, incohérente,
+   périmée ou non conforme, ainsi que le contrôle de fraîcheur de la base.
+10. Définir la stratégie de conservation, de rotation, de remplacement et
+    d'audit des preuves et décisions.

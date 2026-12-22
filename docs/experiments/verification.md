@@ -13,7 +13,9 @@ Cette fiche documente :
 > **Statut : expérience partielle et contrôles structurels uniquement.**
 > Les scripts ne vérifient pas cryptographiquement la signature et ne prennent
 > aucune décision d'acceptation. L'écart de format observé entre l'attestation
-> Cosign produite et le format direct visé n'est pas résolu.
+> Cosign produite et le format direct visé n'est pas résolu. Un workflow GitHub
+> Actions existe séparément (`.github/workflows/ci.yml`, non validé) ; les scripts
+> ne lui sont pas intégrés.
 
 ## 2. Expérimentation Cosign : enveloppe DSSE et récupération du prédicat
 
@@ -71,7 +73,9 @@ comme chaîne JSON dans `predicate.Data`.
 Le contenu est bien présent, signé et récupérable, mais le format diffère de la
 cible directe. L'expérience est donc **partielle** : il faudra décider et mettre
 en œuvre lors de la conception du pipeline comment obtenir une déclaration au
-`predicateType` attendu (ou faire évoluer la définition du prédicat).
+`predicateType` attendu (ou faire évoluer la définition du prédicat). Le
+workflow actuel non validé emploie de son côté `cosign attest --type vuln` sur le
+rapport Trivy brut ; ce choix n'est pas arbitré et ne résout pas l'écart.
 
 ### 2.5 Vérification cryptographique vs contrôles structurels
 
@@ -219,4 +223,7 @@ flowchart TD
   été journalisées ; les scripts ont été adaptés après coup pour utiliser
   `.lab-artifacts/trivy/`.
 - Les gros artefacts ne sont pas versionnés et doivent être recréés localement.
-- Aucune intégration dans GitHub Actions ni dans une future CD n'existe.
+- Les scripts ne sont pas intégrés au workflow GitHub Actions actuel (non
+  validé) ni à une future CD. Le workflow contient ses propres étapes Cosign et
+  `actions/attest@v4`, sans vérification cryptographique ni application de la
+  politique.

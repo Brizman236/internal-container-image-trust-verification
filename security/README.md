@@ -9,11 +9,13 @@ distinct de l'application de démonstration : aucune partie de l'application
 > **Statut.** Les scripts et configurations de ce dossier sont des **outils
 > expérimentaux** utilisés localement pour comprendre et tester les mécanismes.
 > Ils ne constituent pas une implémentation de pipeline CI/CD et ne décident pas
-> de l'acceptation d'une image. L'architecture cible et les décisions sont dans
-> [`../docs/architecture/`](../docs/architecture/README.md) ; la politique de
-> vulnérabilités et les signatures/attestations sont dans
-> [`../docs/security/`](../docs/security/vulnerability-policy.md) ; la future
-> implémentation des pipelines est à documenter dans
+> de l'acceptation d'une image. Un workflow GitHub Actions distinct existe
+> (`.github/workflows/ci.yml`, présent mais non validé, sans run réussi
+> consigné) ; il n'utilise pas ces scripts. L'architecture cible et les décisions
+> sont dans [`../docs/architecture/`](../docs/architecture/README.md) ; la
+> politique de vulnérabilités et les signatures/attestations sont dans
+> [`../docs/security/`](../docs/security/vulnerability-policy.md) ; l'état observé
+> du workflow et les points à trancher sont dans
 > [`../docs/pipelines/`](../docs/pipelines/README.md).
 
 ## Contenu
@@ -105,14 +107,14 @@ et le digest exact. Le format du prédicat est **propre au Lab et expérimental*
 
 ## Outils expérimentaux et futurs composants de pipeline
 
-| Aspect | Outils expérimentaux présents ici | Futur composant de pipeline (non implémenté) |
+| Aspect | Outils expérimentaux présents ici | Cible et état observé |
 |---|---|---|
-| Portée | Manipulations locales pour comprendre Trivy/Cosign | Chaîne CI cible (GitHub Actions, BuildKit, Syft, GitHub Artifact Attestations, Trivy, Cosign keyless) |
-| Vérification | Scripts `jq` de contrôles **structurels** ciblés | Vérification cryptographique complète, identité, digest, fraîcheur et politique ; CD future suspendue |
-| Signature | Clé publique expérimentale locale, configuration minimale | Cosign keyless avec identité OIDC GitHub et certificat éphémère (`ARCH-PRV-02`) |
-| Politique | Aucune décision d'acceptation automatisée | Application de la politique (`CRITICAL`/`HIGH` = refus ; fraîcheur 24 h ; refus des preuves absentes/invalides/incohérentes/périmées) |
-| Stockage | `.lab-artifacts/` local non versionné | Registre OCI GHCR **à confirmer** (`ARCH-REG-01`) ; publication et rétention à définir |
-| Statut | Réalisé localement, pédagogique | Décidé architecturalement, **pas implémenté** |
+| Portée | Manipulations locales pour comprendre Trivy/Cosign | Chaîne CI cible (GitHub Actions, BuildKit, Syft, GitHub Artifact Attestations, Trivy, Cosign keyless) ; workflow actuel `.github/workflows/ci.yml` présent mais non validé |
+| Vérification | Scripts `jq` de contrôles **structurels** ciblés | Vérification cryptographique complète, identité, digest, fraîcheur et politique ; CD future suspendue ; non implémentée |
+| Signature | Clé publique expérimentale locale, configuration minimale | Cosign keyless avec identité OIDC GitHub et certificat éphémère (`ARCH-PRV-02`) ; étapes présentes dans le workflow non validé, sans clé explicite |
+| Politique | Aucune décision d'acceptation automatisée | Application de la politique (`CRITICAL`/`HIGH` = refus ; fraîcheur 24 h ; refus des preuves absentes/invalides/incohérentes/périmées) ; non implémentée, Trivy non bloquant dans le workflow |
+| Stockage | `.lab-artifacts/` local non versionné | Registre OCI GHCR **à confirmer** (`ARCH-REG-01`) ; le workflow référence `ghcr.io/brizman236/<service>` ; publication et rétention à définir |
+| Statut | Réalisé localement, pédagogique | Décidé architecturalement ; étapes présentes dans le workflow actuel non validé ; pas de vérificateur ni de politique appliquée ; pas de run réussi consigné |
 
 Voir les comptes rendus d'expériences dans
 [`../docs/experiments/`](../docs/experiments/README.md), les décisions dans

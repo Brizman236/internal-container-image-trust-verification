@@ -158,7 +158,9 @@ mais ne lui confie plus la production officielle des preuves. Ce choix apporte :
 
 ## 7. Limites de l'expérience
 
-- Expérience locale avec un registre `localhost:5000` ; pas de pipeline CI/CD.
+- Expérience locale avec un registre `localhost:5000` ; hors pipeline validé
+  (un workflow GitHub Actions existe séparément, non validé, et n'utilise pas
+  ce mode de génération des preuves).
 - Format SBOM SPDX et génération BuildKit non retenus pour la cible officielle.
 - Provenance en mode minimal, `resolvedDependencies = false`.
 - `builder-id` déclaratif non authentifié.

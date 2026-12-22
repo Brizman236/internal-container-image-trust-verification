@@ -5,12 +5,14 @@ pour comprendre les mécanismes de sécurité. Les manipulations elles-mêmes so
 documentées dans [`../docs/experiments/`](../docs/experiments/README.md).
 
 > **Ce ne sont pas des pipelines.** Les fichiers présents ici proviennent de
-> manipulations pédagogiques locales réalisées avant l'implémentation des
-> chaînes CI et CD. Ils ne prouvent pas qu'un pipeline existe, ne constituent
-> pas une décision d'architecture et ne doivent pas être présentés comme une
-> étape obligatoire du futur pipeline. La cible est décrite dans
-> [`../docs/architecture/`](../docs/architecture/README.md) et la future
-> implémentation dans [`../docs/pipelines/`](../docs/pipelines/README.md).
+> manipulations pédagogiques locales réalisées avant l'ajout du workflow GitHub
+> Actions actuel (`.github/workflows/ci.yml`, présent mais non validé). Ils ne
+> prouvent pas que ce workflow est opérationnel, ne constituent pas une décision
+> d'architecture et ne doivent pas être présentés comme une étape obligatoire du
+> futur pipeline. La cible est décrite dans
+> [`../docs/architecture/`](../docs/architecture/README.md) et l'état observé du
+> workflow ainsi que les points à trancher dans
+> [`../docs/pipelines/`](../docs/pipelines/README.md).
 
 ## Sous-dossiers
 
@@ -29,7 +31,7 @@ recréés dans `.lab-artifacts/trivy/`, ignoré par Git. Voir
 ## Règle d'interprétation
 
 - Les fichiers `examples/` sont des **exemples expérimentaux** identifiés comme
-  tels, pas des sorties de pipeline.
+  tels, pas des sorties du workflow CI.
 - Les résultats de sécurité observés (par exemple des vulnérabilités `HIGH`)
   sont des faits d'expérience ; la politique de confiance n'est pas pour autant
   implémentée dans un outil automatique.

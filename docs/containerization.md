@@ -7,8 +7,11 @@
 - **Bootstrap unique sans drapeau : un service one-shot crée les schémas puis
   exécute le seed de démonstration. Le seed est idempotent.**
 - **Implémentation** : `Dockerfile` multi-cibles, `compose.yaml` et `.dockerignore`
-  à la racine. Aucun pipeline CI/CD, signature d'image, SBOM ni analyse de
-  vulnérabilités n'existe encore : ces éléments relèvent de la phase suivante.
+  à la racine. Un workflow CI (`.github/workflows/ci.yml`) est présent depuis le
+  22 décembre 2026 mais n'est pas validé ; la signature, le SBOM, l'analyse de
+  vulnérabilités et la publication relèvent de la chaîne décrite dans
+  [`docs/architecture/ci-architecture.md`](architecture/ci-architecture.md) et
+  [`docs/pipelines/github-actions.md`](pipelines/github-actions.md).
 - **Aucun manifeste de confiance ni pipeline n'est créé par cette décision.** Ce
   document fige le modèle d'accès aux données, l'implémentation locale et les
   contraintes.

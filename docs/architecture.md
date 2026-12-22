@@ -263,7 +263,9 @@ Aucune dépendance frontend, aucun gestionnaire de paquets JavaScript.
 
 La conteneurisation **locale est implémentée** : `Dockerfile` multi-cibles
 (`base`, `bootstrap`, `requests`, `documents`, `notifications`), `compose.yaml`
-et `.dockerignore`. Aucun pipeline CI/CD ni outil de confiance n'est encore présent.
+et `.dockerignore`. Un workflow CI (`.github/workflows/ci.yml`) est présent
+depuis le 22 décembre 2026 mais n'est pas validé ; la chaîne de confiance cible
+et son état sont décrits dans `docs/architecture/` et `docs/pipelines/`.
 
 Le modèle retenu conserve SQLite et partage un **volume Docker nommé** entre les
 trois services, sur un seul hôte Docker :

@@ -7,9 +7,11 @@ démonstration qui lui sert de support.
 > **Périmètre actuel : la CI uniquement.** La première phase porte sur la
 > construction d'images de conteneurs et la production de preuves vérifiables :
 > SBOM, provenance, analyse de vulnérabilités, signatures et publication dans un
-> registre OCI. **Aucun workflow GitHub Actions ni pipeline CI/CD automatisé
-> n'est implémenté à ce jour.** Kubernetes, Argo CD et Kyverno sont **suspendus**
-> et ne doivent pas être présentés comme requis ou réalisés.
+> registre OCI. **Un workflow GitHub Actions unique existe depuis le 22 décembre
+> 2026 (`.github/workflows/ci.yml`), mais il n'est pas validé et aucun run réussi
+> n'est consigné.** Ses choix d'implémentation restent à confirmer. Kubernetes,
+> Argo CD et Kyverno sont **suspendus** et ne doivent pas être présentés comme
+> requis ou réalisés.
 
 ## 1. Objet du Lab
 
@@ -39,7 +41,8 @@ Constat lors de la rédaction de cette documentation :
 |---|---|
 | Application de démonstration (3 services FastAPI, SQLite, Docker Compose) | Implémentée et testée localement ; 35 tests documentés, `make check` et Docker Compose validés lors des contrôles antérieurs. |
 | Conteneurisation locale (`Dockerfile`, `compose.yaml`) | Implémentée localement (volume partagé, bootstrap one-shot). |
-| Workflows GitHub Actions (`.github/workflows/`) | **Absents** — aucun pipeline CI/CD n'existe. |
+| Workflow GitHub Actions (`.github/workflows/ci.yml`) | **Présent mais non validé** : déclenchement manuel unique, job unique avec matrice `requests` / `documents` / `notifications`, Buildx, Syft, Trivy, push GHCR, Cosign et `actions/attest@v4` ; aucun run réussi ni preuve récupérée n'est consigné ; choix à confirmer (commits `239e434` à `b4e6022`, 22 décembre 2026). |
+| Parcours CI cibles (Pull Request, publication après fusion `main`) | **Non implémentés** ; décrits dans `docs/pipelines/` et `docs/architecture/ci-architecture.md`. |
 | Expérimentations locales Cosign, BuildKit, Trivy | Réalisées et documentées ; ce ne sont pas des pipelines. |
 | Scripts de sécurité (`security/scripts/`) | Expérimentaux ; contrôles structurels ciblés, pas de vérification cryptographique complète. |
 | `.env.example` | Suivi par Git. |
@@ -58,14 +61,14 @@ Constat lors de la rédaction de cette documentation :
 | [`docs/architecture/overview.md`](docs/architecture/overview.md) | Problème, objectifs, périmètre CI, principes, composants et vue d'ensemble. |
 | [`docs/architecture/ci-architecture.md`](docs/architecture/ci-architecture.md) | Architecture cible détaillée de la CI : Pull Request, publication `main`, cycle de vie d'une image, séparation CI/CD. |
 | [`docs/architecture/security-model.md`](docs/architecture/security-model.md) | Modèle de confiance, frontières, menaces, contrôles et limites. |
-| [`docs/architecture/decisions.md`](docs/architecture/decisions.md) | Registre des décisions `ARCH-*` avec statuts `Validée`, `Proposée`, `À confirmer`, `Suspendue`, `Hors périmètre`. |
+| [`docs/architecture/decisions.md`](docs/architecture/decisions.md) | Registre des décisions `ARCH-*` avec les six statuts (`VALIDÉE`, `PROPOSÉE`, `À CONFIRMER`, `ABANDONNÉE`, `SUSPENDUE`, `REMPLACÉE`) ; le hors-périmètre est traité séparément. |
 | [`docs/architecture/evidence-model.md`](docs/architecture/evidence-model.md) | Relations image/digest/SBOM/provenance/vulnérabilités, fraîcheur et vérification. |
 
 ### Pipelines, sécurité et expérimentations
 
 | Document | Contenu |
 |---|---|
-| [`docs/pipelines/github-actions.md`](docs/pipelines/github-actions.md) | Organisation cible des workflows GitHub Actions (non implémentés). |
+| [`docs/pipelines/github-actions.md`](docs/pipelines/github-actions.md) | Organisation cible des workflows et état observé du workflow actuel non validé. |
 | [`docs/security/vulnerability-policy.md`](docs/security/vulnerability-policy.md) | Politique de sévérité, fraîcheur 24 h, rôles de la CI et de la future CD. |
 | [`docs/security/signing-and-attestations.md`](docs/security/signing-and-attestations.md) | Cosign, GitHub Artifact Attestations, signature keyless, vérification et confidentialité. |
 | [`docs/experiments/cosign.md`](docs/experiments/cosign.md) | Expériences locales Cosign (clés, signature/vérification, mode keyless cible). |
@@ -89,17 +92,17 @@ Constat lors de la rédaction de cette documentation :
 
 | Statut | Identifiants | Résumé |
 |---|---|---|
-| **Validée** | `ARCH-PRV-01` | GitHub Artifact Attestations pour la provenance SLSA Provenance v1. |
-| **Validée** | `ARCH-PRV-02` | Cosign pour signer l'image, le SBOM et l'attestation de vulnérabilités. |
-| **Validée** | `ARCH-PRV-03` | Vérification indépendante future par le mécanisme de livraison. |
-| **Validée** | `ARCH-SBOM-01` | Syft avec CycloneDX JSON. |
-| **Validée** | `ARCH-SBOM-02` | Vérification cryptographique du SBOM sans interpréter ses composants. |
-| **Validée** | `ARCH-VULN-01` | Trivy exclusivement en CI. |
-| **Validée** | `ARCH-VULN-02` | Fraîcheur maximale du rapport de 24 h et contrôle de la base. |
-| **Proposée** | `ARCH-PRV-04` | Politique stricte de vérification de la provenance. |
-| **À confirmer** | `ARCH-REG-01` | GHCR comme registre OCI officiel. |
-| **Suspendue** | `ARCH-CD-01` | Argo CD et Kyverno comme mécanisme CD. |
-| **Suspendue** | `INFRA-01` | Cluster Kubernetes local sur trois VMs. |
+| **VALIDÉE** | `ARCH-PRV-01` | GitHub Artifact Attestations pour la provenance SLSA Provenance v1. |
+| **VALIDÉE** | `ARCH-PRV-02` | Cosign pour signer l'image, le SBOM et l'attestation de vulnérabilités. |
+| **VALIDÉE** | `ARCH-PRV-03` | Vérification indépendante future par le mécanisme de livraison. |
+| **VALIDÉE** | `ARCH-SBOM-01` | Syft avec CycloneDX JSON. |
+| **VALIDÉE** | `ARCH-SBOM-02` | Vérification cryptographique du SBOM sans interpréter ses composants. |
+| **VALIDÉE** | `ARCH-VULN-01` | Trivy exclusivement en CI. |
+| **VALIDÉE** | `ARCH-VULN-02` | Fraîcheur maximale du rapport de 24 h et contrôle de la base. |
+| **PROPOSÉE** | `ARCH-PRV-04` | Politique stricte de vérification de la provenance. |
+| **À CONFIRMER** | `ARCH-REG-01` | GHCR comme registre OCI officiel. |
+| **SUSPENDUE** | `ARCH-CD-01` | Argo CD et Kyverno comme mécanisme CD. |
+| **SUSPENDUE** | `INFRA-01` | Cluster Kubernetes local sur trois VMs. |
 
 Pour les justifications et conséquences, voir
 [`docs/architecture/decisions.md`](docs/architecture/decisions.md).
@@ -197,6 +200,7 @@ Source Code/
 │   ├── config/cosign/signing-config.json
 │   ├── config/trust/cosign.pub
 │   └── scripts/                 # 4 scripts Bash expérimentaux
+├── .github/workflows/ci.yml     # workflow unique présent, non validé
 ├── experiments/                 # READMEs et petits exemples Trivy
 ├── docs/
 │   ├── architecture/            # overview, ci-architecture, security-model,

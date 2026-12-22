@@ -2,21 +2,28 @@
 
 ## 1. Objet et statut
 
-Ce document décrit l'organisation **cible** des workflows GitHub Actions du Lab 1.
-Il précise les déclencheurs, les responsabilités et les sorties attendues.
+Ce document décrit l'organisation **cible** des workflows GitHub Actions du Lab 1
+et l'état factuel du workflow actuellement présent dans le dépôt. Il précise les
+déclencheurs, les responsabilités et les sorties attendues.
 
-> **Statut vérifié : aucun workflow n'existe.**
-> Le dépôt ne contient pas de répertoire `.github/workflows` ni de fichier de
-> workflow GitHub Actions. Aucun pipeline CI/CD n'est implémenté ni testé. Les
-> noms de fichiers de workflow, de jobs, de branches de publication, d'actions
-> tierces et d'organisations GitHub ne sont pas définis dans le dépôt et ne
-> doivent pas être inventés.
+> **Statut vérifié (2026-12-22) : un workflow unique existe, il n'est pas validé.**
+> Le dépôt contient `.github/workflows/ci.yml` (commits `239e434` à `b4e6022`),
+> déclenché uniquement par `workflow_dispatch`, avec un job unique et une matrice
+> `requests` / `documents` / `notifications`. Aucun run réussi ni preuve
+> récupérée n'est consigné. Les parcours Pull Request et publication après
+> fusion dans `main` restent des **cibles non implémentées**. Les noms de
+> fichiers cibles, de jobs, de branches de publication, d'actions tierces et
+> d'organisations GitHub ne sont pas validés et ne doivent pas être inventés.
 
-La documentation décrit donc une **conception cible** ; elle ne remplace pas une
-implémentation testée. Les expériences locales de `security/` et `experiments/`
-ne sont pas des workflows et ne doivent pas être présentées comme telles.
+La documentation décrit donc une **conception cible** et, séparément, l'état
+observé du workflow actuel. Elle ne remplace pas une implémentation testée. Les
+expériences locales de `security/` et `experiments/` ne sont pas des workflows
+et ne doivent pas être présentées comme telles.
 
 ## 2. Principes d'organisation
+
+Ces principes décrivent la cible ; le workflow actuel ne les satisfait pas
+nécessairement (voir §5).
 
 1. **Séparer Pull Request et publication officielle.**
    - Une Pull Request vérifie et diagnostique ; elle ne publie pas d'image
@@ -32,8 +39,8 @@ ne sont pas des workflows et ne doivent pas être présentées comme telles.
 4. **Appliquer le moindre privilège.**
    - Les permissions d'écriture, d'attestation et de signature doivent être
      limitées aux jobs et aux déclencheurs qui en ont besoin. Ce principe est une
-     orientation de mise en œuvre à décliner et à valider ; aucun workflow n'est
-     encore écrit.
+     orientation de mise en œuvre à décliner et à valider ; le workflow actuel
+     accorde des permissions globales et ne les restreint pas par job.
 5. **Ne pas exposer de secrets.**
    - Aucune clé privée ni aucun secret dans le dépôt. La cible privilégie
      l'identité OIDC GitHub et la signature keyless Cosign.
@@ -139,14 +146,118 @@ flowchart TD
   PUB --> REF["Références<br/>image@sha256:digest"]
 ```
 
-> **Non implémenté.** Le diagramme représente des responsabilités cibles. Il
-> n'existe aucun fichier de workflow, aucun job configuré et aucune publication
-> automatique dans le dépôt.
+> **Cible non implémentée.** Le diagramme représente des responsabilités cibles
+> du parcours de publication après fusion dans `main`. Le workflow actuel
+> (`ci.yml`, non validé) ne réalise pas ce parcours : il se déclenche
+> manuellement et suit l'ordre décrit au §5.
 
-## 5. Permissions et sécurité des workflows — orientations à valider
+## 5. Workflow actuel observé (non validé)
+
+Le seul fichier de workflow présent est `.github/workflows/ci.yml`, intitulé
+« Build, Scan, Attest & Push ». Il a été ajouté et modifié par les commits
+`239e434` à `b4e6022` du 22 décembre 2026. Aucune trace de run réussi ni de
+preuve récupérée n'est conservée dans le dépôt. Ce workflow ne constitue pas
+une validation de l'architecture cible ni des décisions `ARCH-*`.
+
+### 5.1 Déclencheur, job et matrice
+
+- **Déclencheur** : `workflow_dispatch` uniquement ; le bloc `push` sur `main`
+  est entièrement commenté. Aucune garde n'impose `refs/heads/main` : un
+  lancement manuel peut viser une autre référence.
+- **Job unique** : `build-and-push`, exécuté sur `ubuntu-latest`.
+- **Matrice** : `include` avec `requests`, `documents`, `notifications` ;
+  `fail-fast: false` ; chaque instance construit la cible de même nom du
+  `Dockerfile`.
+- **Concurrence** : aucune règle `concurrency` n'est définie.
+
+### 5.2 Permissions et actions
+
+Permissions déclarées au niveau du workflow et héritées par toutes les
+instances de la matrice :
+
+- `contents: read`
+- `packages: write`
+- `id-token: write`
+- `attestations: write`
+- `artifact-metadata: write`
+
+Actions et outils référencés (aucun n'est épinglé par commit SHA) :
+
+- `actions/checkout@v6`
+- `docker/setup-buildx-action@v3`
+- `docker/build-push-action@v6`
+- `anchore/sbom-action@v0`
+- `aquasecurity/trivy-action@v0.36.0` avec `version: latest`
+- `docker/login-action@v3`
+- `sigstore/cosign-installer@v4.1.4`
+- `actions/attest@v4`
+
+### 5.3 Séquence réelle par service
+
+1. Récupération du code (`actions/checkout@v6`), préparation de Buildx
+   (`docker/setup-buildx-action@v3`), calcul de `BUILD_DATE` en UTC.
+2. Construction locale avec `docker/build-push-action@v6` : contexte `.`,
+   `Dockerfile`, `target` = service de la matrice, `platforms: linux/amd64`,
+   `push: false`, `load: true`, tags `latest` et `sha-<commit>`, labels OCI
+   `source`, `title`, `vendor` (`github.actor`), `version`, `revision` et
+   `created`.
+3. Génération Syft sur l'image locale taguée `sha-<commit>` :
+   `anchore/sbom-action@v0`, `format: cyclonedx-json`, sortie
+   `sbom.cdx.json`.
+4. Scan Trivy sur la même image locale : `format: json`,
+   `ignore-unfixed: false`, `vuln-type: os,library`, toutes les sévérités
+   (`CRITICAL,HIGH,MEDIUM,LOW,UNKNOWN`), `scan-type: image`, sortie
+   `trivy-report.json`. Aucun `exit-code` ni étape de refus n'est configuré.
+5. Connexion à GHCR avec `docker/login-action@v3`, `github.actor` et
+   `secrets.GITHUB_TOKEN`.
+6. Push des tags `sha-<commit>` puis `latest` vers
+   `ghcr.io/brizman236/<service>`.
+7. Résolution du digest après le push via `docker image inspect` et
+   `RepoDigests[0]`, exporté dans `steps.digest.outputs.digest`.
+8. Installation de Cosign (`sigstore/cosign-installer@v4.1.4`), puis
+   `cosign sign --yes` sur `IMAGE@digest`, `cosign attest --yes --type cyclonedx`
+   sur `sbom.cdx.json`, et `cosign attest --yes --type vuln` sur
+   `trivy-report.json`.
+9. Génération de provenance avec `actions/attest@v4` :
+   `subject-name`, `subject-digest`, `push-to-registry: true`,
+   `create-storage-record: false`, sans `predicate-type` explicite.
+
+### 5.4 Écarts avec la cible et choix non validés
+
+- Le parcours Pull Request (tests, SAST, SCA, détection de secrets, Trivy
+  préliminaire) et le parcours de publication sur push `main` ne sont pas
+  implémentés par ce workflow manuel.
+- Le déclencheur manuel n'est pas restreint à `main` ; le workflow ne réalise
+  pas la séparation des déclencheurs décrite en §3 et §4.
+- Le workflow est monolithique : permissions globales, pas de séparation des
+  privilèges entre étapes, pas de règle de concurrence.
+- Le SBOM et le rapport Trivy sont produits sur le tag local avant le push et
+  la résolution du digest ; les tags mutables `latest` et `sha-<commit>` sont
+  poussés avant les preuves ; aucun rollback ni atomicité n'est défini.
+- Trivy n'applique pas la politique `CRITICAL`/`HIGH` : aucun `exit-code`, gate
+  ou refus n'est configuré. Les métadonnées de base ne sont pas collectées
+  explicitement et aucun prédicat enrichi n'est construit.
+- Le format d'attestation de vulnérabilités utilise le type natif Cosign `vuln`,
+  distinct du prédicat personnalisé expérimental ; ce choix n'est pas arbitré.
+- Le registre cible dans le code (`ghcr.io/brizman236/<service>`) ne correspond
+  pas au placeholder `ghcr.io/OWNER/REPOSITORY/IMAGE` et ne confirme pas
+  `ARCH-REG-01`.
+- Les actions ne sont pas épinglées par SHA, plusieurs versions sont flottantes
+  (`@v0`, `@v3`, `@v4`, `@v6`, `version: latest`) et les labels OCI
+  (`vendor=github.actor`) ne sont pas documentés comme choix validé.
+- Aucun run réussi, aucune exécution keyless, aucune récupération de preuve et
+  aucun test négatif ne sont consignés.
+
+Les points à arbitrer sont détaillés dans
+[`../architecture/ci-architecture.md`](../architecture/ci-architecture.md) §9.2
+et [`../roadmap.md`](../roadmap.md) §4. Les décisions `ARCH-PRV-04` (proposée) et
+`ARCH-REG-01` (à confirmer) conservent leur statut.
+
+## 6. Permissions et sécurité des workflows — orientations à valider
 
 Les points suivants sont des orientations de conception qui devront être
-précisées et validées lors de l'écriture des workflows :
+précisées et validées pour la cible ; le workflow actuel ne les applique pas
+toutes :
 
 - déclarer explicitement des permissions minimales (`permissions`) et les
   restreindre par job ;
@@ -166,7 +277,7 @@ précisées et validées lors de l'écriture des workflows :
 Ces mesures ne sont pas encore des décisions architecturales validées ; elles
 relèvent de la mise en œuvre sécurisée des workflows.
 
-## 6. Frontière avec la CD future
+## 7. Frontière avec la CD future
 
 Le workflow de vérification CD n'est **pas** décrit comme un composant actif :
 
@@ -180,20 +291,22 @@ Le workflow de vérification CD n'est **pas** décrit comme un composant actif :
 Pour préserver la reprise future, la CI doit publier des preuves complètes et
 vérifiables par digest. Voir [`../roadmap.md`](../roadmap.md).
 
-## 7. État actuel et prochaines étapes
+## 8. État actuel et prochaines étapes
 
 | Élément | État |
 |---|---|
-| Répertoire `.github/workflows` | Absent |
-| Workflow Pull Request | Non implémenté |
-| Workflow publication `main` | Non implémenté |
+| `.github/workflows/ci.yml` | **Présent, non validé** : déclenchement `workflow_dispatch` seul, job unique avec matrice des trois services, Buildx, Syft, Trivy, GHCR, Cosign et `actions/attest@v4` ; aucun run réussi consigné |
+| Workflow Pull Request cible | Non implémenté |
+| Workflow publication sur push `main` cible | Non implémenté ; le workflow actuel est manuel uniquement |
 | Workflow CD | Suspendu, non implémenté |
-| Syft en CI | Non intégré |
-| GitHub Artifact Attestations | Non intégré |
-| Cosign keyless en CI | Non intégré |
-| GHCR | À confirmer |
+| Syft en CI | Étape présente dans le workflow actuel, non validée |
+| GitHub Artifact Attestations | Étape `actions/attest@v4` présente, non validée |
+| Cosign keyless en CI | Étapes Cosign présentes sans clé explicite ; cible keyless et paramètres Sigstore non validés |
+| Trivy en CI | Étape présente ; JSON non bloquant, sans métadonnées de base ni politique appliquée |
+| GHCR | À confirmer (`ARCH-REG-01`) ; le workflow référence `ghcr.io/brizman236/<service>` sans run validé |
 | Expériences locales | Réalisées ; voir `docs/experiments/` |
 
-Les points à trancher avant implémentation sont détaillés dans
-[`../architecture/ci-architecture.md`](../architecture/ci-architecture.md) et
-[`../roadmap.md`](../roadmap.md).
+Les points à trancher avant validation ou implémentation sont détaillés dans
+[`../architecture/ci-architecture.md`](../architecture/ci-architecture.md) §9.2,
+le registre [`../architecture/decisions.md`](../architecture/decisions.md) §5 et
+[`../roadmap.md`](../roadmap.md) §4.
