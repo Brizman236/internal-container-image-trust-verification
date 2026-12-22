@@ -2,9 +2,9 @@ name: Build, Scan, Attest & Push
 
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
+  # push:
+  #   branches:
+  #     - main
 
 permissions:
   contents: read
@@ -71,6 +71,8 @@ jobs:
           image: "${{ env.IMAGE }}:${{ env.LOCAL_TAG }}"
           format: cyclonedx-json
           output-file: sbom.cdx.json
+      - name: Head of sbom
+        run: head sbom.cdx.json
       
       # - name: Install Trivy
       #   uses: aquasecurity/setup-trivy@v0.2.0
