@@ -72,22 +72,24 @@ jobs:
           format: cyclonedx-json
           output-file: sbom.cdx.json
             
-      - name: Install Trivy
-        uses: aquasecurity/setup-trivy@v0.2.0
+      - name: Run Trivy vulnerability scanner
+        uses: aquasecurity/trivy-action@v0.36.0
         with:
+          image-ref: "${{ env.IMAGE }}:${{ env.LOCAL_TAG }}"
+          format: json
+          exit-code: '1'
+          ignore-unfixed: false
+          vuln-type: 'os,library'
+          severity: 'CRITICAL,HIGH'
+          scan-type: image
+          output: trivy-report.json
           version: latest
-          cache: false
-      
-      - name: Update Trivy vulnerability database
-        run: |
-          trivy image --download-db-only
-      
-      - name: Scan Image
-        run: |
-          trivy image --skip-db-update --format json --output trivy-report.json ${{ env.IMAGE }}:${{ env.LOCAL_TAG }}
-      
-      - name: Enforce vulnerability policy
-        run: echo "Checking CRITICAL and HIGH vulnerabilities..."; jq -e '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL" or .Severity == "HIGH")] | length == 0' trivy-report.json
+      - name: head of trivy report
+        run: head trivy-report.json
+
+  
+      # - name: Enforce vulnerability policy
+      #   run: echo "Checking CRITICAL and HIGH vulnerabilities..."; jq -e '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL" or .Severity == "HIGH")] | length == 0' trivy-report.json
       
       # - name: Login to GHCR
       #   uses: docker/login-action@v3
