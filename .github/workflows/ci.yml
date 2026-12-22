@@ -83,8 +83,6 @@ jobs:
           scan-type: image
           output: trivy-report.json
           version: latest
-      - name: head of trivy report
-        run: head trivy-report.json
 
       - name: Login to GHCR
         uses: docker/login-action@v3
@@ -110,8 +108,24 @@ jobs:
           echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
 
           echo "Published image: ${IMAGE}@${DIGEST}"
-
-
       
+      - name: Install Cosign
+        uses: sigstore/cosign-installer@v4.1.4
       
+      - name: Sign the container image
+        run: |
+          cosign sign --yes "${{ env.IMAGE }}@${{ steps.digest.outputs.digest }}"
+      
+      - name: Attest sbom
+        run: cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "${{ env.IMAGE }}@${{ steps.digest.outputs.digest }}"
 
+      - name: Attest Trivy report
+        run: cosign attest --yes --type vuln --predicate trivy-report.json "${{ env.IMAGE }}@${{ steps.digest.outputs.digest }}"
+
+      - name: Generate build provenance
+        uses: actions/attest@v4
+        with:
+          subject-name: ${{ env.IMAGE }}
+          subject-digest: ${{ steps.digest.outputs.digest }}
+          push-to-registry: true
+          create-storage-record: false
