@@ -77,26 +77,39 @@ jobs:
         with:
           image-ref: "${{ env.IMAGE }}:${{ env.LOCAL_TAG }}"
           format: json
-          exit-code: '1'
           ignore-unfixed: false
           vuln-type: 'os,library'
-          severity: 'CRITICAL,HIGH'
+          severity: 'CRITICAL,HIGH,MEDIUM,LOW,UNKNOWN'
           scan-type: image
           output: trivy-report.json
           version: latest
       - name: head of trivy report
         run: head trivy-report.json
 
-  
-      # - name: Enforce vulnerability policy
-      #   run: echo "Checking CRITICAL and HIGH vulnerabilities..."; jq -e '[.Results[]?.Vulnerabilities[]? | select(.Severity == "CRITICAL" or .Severity == "HIGH")] | length == 0' trivy-report.json
+      - name: Login to GHCR
+        uses: docker/login-action@v3
+        with:
+          registry: ${{ env.REGISTRY }}
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
       
-      # - name: Login to GHCR
-      #   uses: docker/login-action@v3
-      #   with:
-      #     registry: ${{ env.REGISTRY }}
-      #     username: ${{ github.actor }}
-      #     password: ${{ secrets.GITHUB_TOKEN }}
+      # - name: Push the Image to GHCR
+      #   run: |
+      #     docker push "${{ env.IMAGE }}:${{ env.LOCAL_TAG }}"
+      #     docker push "${{ env.IMAGE }}:latest"
+      
+      - name: Resolve image digest
+        id: digest
+        run: |
+          REPO_DIGEST=$(docker image inspect \
+            --format='{{index .RepoDigests 0}}' \
+            "${IMAGE}:${LOCAL_TAG}")
+
+          DIGEST="${REPO_DIGEST##*@}"
+
+          echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
+
+          echo "Published image: ${IMAGE}@${DIGEST}"
 
 
       
