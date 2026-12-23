@@ -25,9 +25,7 @@ services:
         condition: service_completed_successfully
 
   requests:
-    build:
-      context: .
-      target: requests
+    image: ghcr.io/brizman236/requests@sha256:882a0a34cfde7de00619f5fcaae79528be8b8519811ff8eeecebb559179d5652
     env_file:
       - .env
     environment:
@@ -51,10 +49,7 @@ services:
       start_period: 5s
 
   documents:
-    build:
-      context: .
-      dockerfile: Dockerfile
-      target: documents
+    image: ghcr.io/brizman236/documents@sha256:825038b1b00b3fadff0783e01aa4d8ba48829b29bfa1e94fd75d00c1af763074
     env_file: .env
     environment:
       - DATABASE_PATH=/app/data/lab1.db
@@ -74,9 +69,7 @@ services:
       start_period: 5s
 
   notifications:
-    build:
-      context: .
-      target: notifications
+    image: ghcr.io/brizman236/notifications@sha256:b79c74bdd8fbe5e3bb554ab7bca2a25dbc24fa514bf0d6dc9e515f144e9019fa
     env_file:
       - .env
     environment:

@@ -1,19 +1,38 @@
+# =============================================================================
+# Pipeline CI du Lab 1 — Internal Container Image Trust Verification
+# -----------------------------------------------------------------------------
+# Objectif : construire les images des trois services, produire un SBOM, scanner
+# les vulnérabilités, publier dans GHCR, puis signer/attester les preuves en les
+# rattachant au digest exact de l'image.
+#
+# État : implémentation observée NON VALIDÉE. Les choix de ce fichier ne sont pas
+# des décisions architecturales validées (voir docs/architecture/decisions.md §5).
+# Le pipeline ne vérifie pas les preuves qu'il produit et n'applique pas la
+# politique de vulnérabilités.
+# =============================================================================
 name: Build, Scan, Attest & Push
 
+# Déclenchement manuel uniquement dans l'état actuel. Le déclenchement par push
+# sur main est désactivé ; aucune garde n'impose non plus de tourner sur main.
 on:
   workflow_dispatch:
   # push:
   #   branches:
   #     - main
 
+# Permissions globales héritées par toutes les étapes et toutes les instances de
+# la matrice. Le moindre privilège par étape n'est pas encore appliqué.
 permissions:
-  contents: read
-  packages: write
-  id-token: write
-  attestations: write
+  contents: read          # lecture du dépôt (checkout)
+  packages: write         # push de l'image et des attestations vers GHCR
+  id-token: write         # jeton OIDC GitHub (Cosign keyless, provenance)
+  attestations: write     # création d'attestations GitHub
   artifact-metadata: write
 
 jobs:
+  # Un seul job paramétré par la matrice : chaque service exécute toute la chaîne.
+  # fail-fast: false laisse les autres services continuer si l'un échoue ; une
+  # image peut donc rester publiée alors qu'un autre service a échoué.
   build-and-push:
     name: Build and publish ${{ matrix.service }}
     runs-on: ubuntu-latest
@@ -22,26 +41,37 @@ jobs:
       fail-fast: false
       matrix:
         include:
+          # Trois services applicatifs ; la cible `bootstrap` n'est pas publiée.
           - service: requests
           - service: documents
           - service: notifications
 
     env:
+      # GHCR est visé, mais ARCH-REG-01 (registre officiel) reste À CONFIRMER.
       REGISTRY: ghcr.io
+      # Namespace codé en dur dans l'implémentation ; il ne vaut pas validation.
       IMAGE: ghcr.io/brizman236/${{ matrix.service }}
+      # Tag lié au commit déclencheur (mutable côté registre).
       LOCAL_TAG: sha-${{ github.sha }}
-    
+
     steps:
-      
+      # Récupération du code au commit déclencheur (action non épinglée par SHA).
       - name: Checkout source
         uses: actions/checkout@v6
-      
+
+      # Mise en place du builder Buildx/BuildKit (action non épinglée par SHA).
       - name: Setup Buildx
         uses: docker/setup-buildx-action@v3
-      
+
+      # Date UTC utilisée ensuite dans le label OCI de création.
       - name: Set build date
         run: echo "BUILD_DATE=$(date -u +'%Y-%m-%dT%H:%M:%SZ')" >> "$GITHUB_ENV"
-      
+
+      # Construction locale de l'image du service cible :
+      # - push: false + load: true : l'image reste dans le Docker local ;
+      # - target: cible multi-stage du Dockerfile (requests/documents/notifications) ;
+      # - BuildKit construit l'image mais n'est pas la source officielle du SBOM
+      #   ni de la provenance dans l'architecture cible.
       - name: Build Image Locally
         id: build
         uses: docker/build-push-action@v6
@@ -52,10 +82,12 @@ jobs:
           target: ${{ matrix.service }}
           push: false
           load: true
+          # Tags locaux (dont `latest`, mutable) ; l'identité de confiance sera le
+          # digest résolu après le push.
           tags: |
             ${{ env.IMAGE }}:latest
             ${{ env.IMAGE }}:${{ env.LOCAL_TAG }}
-          
+          # Métadonnées OCI descriptives de l'image.
           labels: |
             org.opencontainers.image.source=https://github.com/${{ github.repository }}
             org.opencontainers.image.title=Digital Public Services - ${{ matrix.service }}
@@ -63,7 +95,9 @@ jobs:
             org.opencontainers.image.version=${{ env.LOCAL_TAG }}
             org.opencontainers.image.revision=${{ github.sha }}
             org.opencontainers.image.created=${{ env.BUILD_DATE }}
-        
+
+      # Syft génère le SBOM CycloneDX JSON depuis l'image locale, AVANT le push et
+      # la résolution du digest. Ce SBOM sera attesté plus loin contre le digest publié.
       - name: Install Syft
         id: syft
         uses: anchore/sbom-action@v0
@@ -71,31 +105,38 @@ jobs:
           image: "${{ env.IMAGE }}:${{ env.LOCAL_TAG }}"
           format: cyclonedx-json
           output-file: sbom.cdx.json
-            
+
+      # Trivy analyse la même image locale, avant le push et la résolution du digest.
+      # `cosign-vuln` est le format de prédicat attendu par `cosign attest --type vuln`.
+      # `exit-code: '0'` : les vulnérabilités détectées ne font pas échouer le job ;
+      # aucune politique de refus (CRITICAL/HIGH), de fraîcheur (24 h) ou de contrôle
+      # de la base n'est appliquée ici. Les options non renseignées suivent les
+      # valeurs par défaut de l'action.
       - name: Run Trivy vulnerability scanner
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: "${{ env.IMAGE }}:${{ env.LOCAL_TAG }}"
-          format: json
-          ignore-unfixed: false
-          vuln-type: 'os,library'
-          severity: 'CRITICAL,HIGH,MEDIUM,LOW,UNKNOWN'
-          scan-type: image
+          format: 'cosign-vuln'
+          exit-code: '0'
           output: trivy-report.json
-          version: latest
 
+      # Connexion à GHCR avec le jeton du workflow.
       - name: Login to GHCR
         uses: docker/login-action@v3
         with:
           registry: ${{ env.REGISTRY }}
           username: ${{ github.actor }}
           password: ${{ secrets.GITHUB_TOKEN }}
-      
+
+      # Les tags sont poussés AVANT signature, attestations et provenance : si une
+      # étape ultérieure échoue, l'image reste publiée sans toutes ses preuves.
+      # Les tags sont mutables ; le digest est la seule identité immuable.
       - name: Push the Image to GHCR
         run: |
           docker push "${{ env.IMAGE }}:${{ env.LOCAL_TAG }}"
           docker push "${{ env.IMAGE }}:latest"
-      
+
+      # Récupère le digest du manifeste poussé et l'expose en sortie `digest`.
       - name: Resolve image digest
         id: digest
         run: |
@@ -108,20 +149,29 @@ jobs:
           echo "digest=${DIGEST}" >> "$GITHUB_OUTPUT"
 
           echo "Published image: ${IMAGE}@${DIGEST}"
-      
+
+      # Installation de Cosign (version non épinglée par SHA).
       - name: Install Cosign
         uses: sigstore/cosign-installer@v4.1.4
-      
+
+      # Signature de l'image par son digest. Sans clé explicite et avec
+      # `id-token: write`, le mode attendu est Cosign keyless via OIDC GitHub.
+      # Aucune vérification de cette signature n'est faite dans ce workflow.
       - name: Sign the container image
         run: |
           cosign sign --yes "${{ env.IMAGE }}@${{ steps.digest.outputs.digest }}"
-      
+
+      # Attestation Cosign du SBOM CycloneDX, rattachée au digest exact.
       - name: Attest sbom
         run: cosign attest --yes --type cyclonedx --predicate sbom.cdx.json "${{ env.IMAGE }}@${{ steps.digest.outputs.digest }}"
 
+      # Attestation Cosign du rapport Trivy, rattachée au digest exact.
       - name: Attest Trivy report
         run: cosign attest --yes --type vuln --predicate trivy-report.json "${{ env.IMAGE }}@${{ steps.digest.outputs.digest }}"
 
+      # Provenance via GitHub Artifact Attestations, poussée dans le registre.
+      # Aucun `predicate-type` explicite ni étape de vérification. La politique
+      # ARCH-PRV-04 reste PROPOSÉE et n'est pas appliquée ici.
       - name: Generate build provenance
         uses: actions/attest@v4
         with:
@@ -129,3 +179,6 @@ jobs:
           subject-digest: ${{ steps.digest.outputs.digest }}
           push-to-registry: true
           create-storage-record: false
+
+# Fin du pipeline observé : aucune vérification des preuves (cosign verify,
+# verify-attestation) et aucune décision d'acceptation ou de refus n'est produite.
