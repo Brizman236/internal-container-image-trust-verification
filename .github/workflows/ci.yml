@@ -107,7 +107,6 @@ jobs:
           output-file: sbom.cdx.json
 
       # Trivy analyse la même image locale, avant le push et la résolution du digest.
-      # `cosign-vuln` est le format de prédicat attendu par `cosign attest --type vuln`.
       # `exit-code: '0'` : les vulnérabilités détectées ne font pas échouer le job ;
       # aucune politique de refus (CRITICAL/HIGH), de fraîcheur (24 h) ou de contrôle
       # de la base n'est appliquée ici. Les options non renseignées suivent les
@@ -116,7 +115,7 @@ jobs:
         uses: aquasecurity/trivy-action@v0.36.0
         with:
           image-ref: "${{ env.IMAGE }}:${{ env.LOCAL_TAG }}"
-          format: 'cosign-vuln'
+          format: 'json'
           exit-code: '0'
           output: trivy-report.json
 
