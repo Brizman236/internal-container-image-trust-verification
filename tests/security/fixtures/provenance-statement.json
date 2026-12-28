@@ -1,0 +1,48 @@
+{
+  "_type": "https://in-toto.io/Statement/v1",
+  "subject": [
+    {
+      "name": "ghcr.io/brizman236/requests",
+      "digest": {
+        "sha256": "706ff602f63a8053bb089a64aa5f9d477f8974672eecf1bae10ae1bd3e4f84ad"
+      }
+    }
+  ],
+  "predicateType": "https://slsa.dev/provenance/v1",
+  "predicate": {
+    "buildDefinition": {
+      "buildType": "https://actions.github.io/buildtypes/workflow/v1",
+      "externalParameters": {
+        "workflow": {
+          "ref": "refs/heads/main",
+          "repository": "https://github.com/Brizman236/internal-container-image-trust-verification",
+          "path": ".github/workflows/ci.yml"
+        }
+      },
+      "internalParameters": {
+        "github": {
+          "event_name": "workflow_dispatch",
+          "repository_id": "1492654127",
+          "repository_owner_id": "193368983",
+          "runner_environment": "github-hosted"
+        }
+      },
+      "resolvedDependencies": [
+        {
+          "uri": "git+https://github.com/Brizman236/internal-container-image-trust-verification@refs/heads/main",
+          "digest": {
+            "gitCommit": "db4a7a371d2df245aab6967868bf331fe3fbc1c7"
+          }
+        }
+      ]
+    },
+    "runDetails": {
+      "builder": {
+        "id": "https://github.com/Brizman236/internal-container-image-trust-verification/.github/workflows/ci.yml@refs/heads/main"
+      },
+      "metadata": {
+        "invocationId": "https://github.com/Brizman236/internal-container-image-trust-verification/actions/runs/51580239596/attempts/1"
+      }
+    }
+  }
+}

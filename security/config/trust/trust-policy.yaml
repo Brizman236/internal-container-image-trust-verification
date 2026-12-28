@@ -1,0 +1,62 @@
+evidence:
+  sbom:
+    required: true
+    predicate_type: https://cyclonedx.org/bom
+  
+  vulnerability_report:
+    required: true
+    predicate_type: https://cosign.sigstore.dev/attestation/vuln/v1
+
+  provenance:
+    required: true
+    predicate_type: https://slsa.dev/provenance/v1
+  
+
+cryptographic:
+  certificate_identity: https://github.com/Brizman236/internal-container-image-trust-verification/.github/workflows/ci.yml@refs/heads/main
+  certificate_oidc_issuer: https://token.actions.githubusercontent.com
+  signature_required: true
+
+
+provenance:
+  build_type: 
+    required: true
+    value: https://actions.github.io/buildtypes/workflow/v1
+  
+  workflow_ref:
+    required: true
+    value: refs/heads/main
+  
+  workflow_repository:
+    required: true
+    value: https://github.com/Brizman236/internal-container-image-trust-verification
+  
+  workflow_path:
+    required: true
+    value: .github/workflows/ci.yml
+
+  builder_id:
+    required: true
+    value: https://github.com/Brizman236/internal-container-image-trust-verification/.github/workflows/ci.yml@refs/heads/main
+  
+  commit_digest:
+    required: true
+
+digest_consistency:
+  required: true
+  comparison: exact_match
+  on_mismatch: reject
+
+freshness:
+  required: true
+  applied_on:
+    vulnerability_report:
+      max_delay: 24
+      unit: hour
+
+decision_policy:
+  evaluation_mode: all_required
+  on_failure: reject
+  on_error: reject
+  acceptance_status: accept
+  rejection_status: reject

@@ -1,0 +1,165 @@
+{
+  "report_version": 1,
+  "verifier": {
+    "name": "container-image-trust-verifier",
+    "version": "1.0.0"
+  },
+  "verification_timestamp": "2026-12-28T15:43:28.952262Z",
+  "target": {
+    "image": "ghcr.io/brizman236/requests@sha256:706ff602f63a8053bb089a64aa5f9d477f8974672eecf1bae10ae1bd3e4f84ad",
+    "reference": "ghcr.io/brizman236/requests@sha256:706ff602f63a8053bb089a64aa5f9d477f8974672eecf1bae10ae1bd3e4f84ad",
+    "repository": "ghcr.io/brizman236/requests",
+    "digest": "sha256:706ff602f63a8053bb089a64aa5f9d477f8974672eecf1bae10ae1bd3e4f84ad"
+  },
+  "policy": {
+    "path": "/home/brizman/Documents/Second Brain/Projects/Digital Public Services/Source Code/security/config/trust/trust-policy.yaml",
+    "identifier": "sha256:3475ea9a74d848423b11c98184824127f2ec37b6bb462beb13f713b3b0b7df2e"
+  },
+  "attestations": {
+    "examined": [
+      {
+        "id": "attestation-0",
+        "bundle_sha256": "sha256:37aa020aef0f89b059e37e85361db5b9faa4bbc0c61cd64d7999e893d49168d0",
+        "media_type": "application/vnd.dev.sigstore.bundle.v0.3+json",
+        "claimed_predicate_type": "https://cyclonedx.org/bom",
+        "outcome": "selected",
+        "predicate_type": "https://cyclonedx.org/bom",
+        "reasons": [],
+        "subject": {
+          "name": "ghcr.io/brizman236/requests",
+          "digest": "sha256:706ff602f63a8053bb089a64aa5f9d477f8974672eecf1bae10ae1bd3e4f84ad"
+        }
+      },
+      {
+        "id": "attestation-1",
+        "bundle_sha256": "sha256:eaa5041ec30965b241dc58dad214b1a1c0967de058153b7b2eb4f5052d0cea76",
+        "media_type": "application/vnd.dev.sigstore.bundle.v0.3+json",
+        "claimed_predicate_type": "https://sigstore.dev/cosign/sign/v1",
+        "outcome": "ignored",
+        "predicate_type": null,
+        "reasons": [
+          "predicate type is not required by this policy (claimed value is unverified)"
+        ]
+      },
+      {
+        "id": "attestation-2",
+        "bundle_sha256": "sha256:44fd8cf069f03b07cb919f17c03b1eb43022aad62e61f30bb602e620e53c8f0c",
+        "media_type": "application/vnd.dev.sigstore.bundle.v0.3+json",
+        "claimed_predicate_type": "https://cosign.sigstore.dev/attestation/vuln/v1",
+        "outcome": "rejected",
+        "predicate_type": "https://cosign.sigstore.dev/attestation/vuln/v1",
+        "reasons": [
+          "freshness check failed: Trivy scan is too old: age 359028.8s >= allowed 86400.0s"
+        ],
+        "subject": {
+          "name": "ghcr.io/brizman236/requests",
+          "digest": "sha256:706ff602f63a8053bb089a64aa5f9d477f8974672eecf1bae10ae1bd3e4f84ad"
+        }
+      },
+      {
+        "id": "attestation-3",
+        "bundle_sha256": "sha256:8e1e86ddfdbc48fda1a9e492df50ff60b72505ba253e308c110f582744cf69c6",
+        "media_type": "application/vnd.dev.sigstore.bundle.v0.3+json",
+        "claimed_predicate_type": "https://slsa.dev/provenance/v1",
+        "outcome": "selected",
+        "predicate_type": "https://slsa.dev/provenance/v1",
+        "reasons": [],
+        "subject": {
+          "name": "ghcr.io/brizman236/requests",
+          "digest": "sha256:706ff602f63a8053bb089a64aa5f9d477f8974672eecf1bae10ae1bd3e4f84ad"
+        }
+      }
+    ],
+    "selected": [
+      {
+        "evidence": "sbom",
+        "candidate_id": "attestation-0",
+        "bundle_sha256": "sha256:37aa020aef0f89b059e37e85361db5b9faa4bbc0c61cd64d7999e893d49168d0",
+        "predicate_type": "https://cyclonedx.org/bom",
+        "subject": {
+          "name": "ghcr.io/brizman236/requests",
+          "digest": "sha256:706ff602f63a8053bb089a64aa5f9d477f8974672eecf1bae10ae1bd3e4f84ad"
+        }
+      },
+      {
+        "evidence": "provenance",
+        "candidate_id": "attestation-3",
+        "bundle_sha256": "sha256:8e1e86ddfdbc48fda1a9e492df50ff60b72505ba253e308c110f582744cf69c6",
+        "predicate_type": "https://slsa.dev/provenance/v1",
+        "subject": {
+          "name": "ghcr.io/brizman236/requests",
+          "digest": "sha256:706ff602f63a8053bb089a64aa5f9d477f8974672eecf1bae10ae1bd3e4f84ad"
+        }
+      }
+    ],
+    "rejected": [
+      {
+        "evidence": "vulnerability_report",
+        "candidate_id": "attestation-2",
+        "bundle_sha256": "sha256:44fd8cf069f03b07cb919f17c03b1eb43022aad62e61f30bb602e620e53c8f0c",
+        "claimed_predicate_type": "https://cosign.sigstore.dev/attestation/vuln/v1",
+        "reasons": [
+          "freshness check failed: Trivy scan is too old: age 359028.8s >= allowed 86400.0s"
+        ]
+      }
+    ]
+  },
+  "controls": {
+    "signature": {
+      "status": "PASS",
+      "details": [
+        "image signature, certificate chain and transparency log verified"
+      ]
+    },
+    "certificate_identity": {
+      "status": "PASS",
+      "details": [
+        "certificate identity matches policy"
+      ]
+    },
+    "certificate_oidc_issuer": {
+      "status": "PASS",
+      "details": [
+        "certificate OIDC issuer matches policy"
+      ]
+    },
+    "sbom": {
+      "status": "PASS",
+      "details": [
+        "selected attestation-0 (https://cyclonedx.org/bom)"
+      ]
+    },
+    "vulnerability_report": {
+      "status": "FAIL",
+      "details": [
+        "freshness check failed: Trivy scan is too old: age 359028.8s >= allowed 86400.0s"
+      ]
+    },
+    "provenance": {
+      "status": "PASS",
+      "details": [
+        "selected attestation-3 (https://slsa.dev/provenance/v1)"
+      ]
+    },
+    "digest_consistency": {
+      "status": "PASS",
+      "details": [
+        "selected attestations match the target image repository and digest"
+      ]
+    },
+    "freshness": {
+      "status": "FAIL",
+      "details": [
+        "attestation-2: Trivy scan is too old: age 359028.8s >= allowed 86400.0s"
+      ]
+    },
+    "github_source_commit": {
+      "status": "PASS",
+      "details": [
+        "GitHub run 51580239596 head_sha db4a7a371d2df245aab6967868bf331fe3fbc1c7 matches resolvedDependencies gitCommit"
+      ]
+    }
+  },
+  "technical_errors": [],
+  "final_decision": "REJECT"
+}

@@ -1,0 +1,9 @@
+{
+  "id": 51580239596,
+  "head_sha": "db4a7a371d2df245aab6967868bf331fe3fbc1c7",
+  "head_branch": "main",
+  "event": "workflow_dispatch",
+  "status": "completed",
+  "conclusion": "success",
+  "path": ".github/workflows/ci.yml"
+}

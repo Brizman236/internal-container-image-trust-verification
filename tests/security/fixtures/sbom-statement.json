@@ -1,0 +1,45 @@
+{
+  "_type": "https://in-toto.io/Statement/v0.1",
+  "subject": [
+    {
+      "name": "ghcr.io/brizman236/requests",
+      "digest": {
+        "sha256": "706ff602f63a8053bb089a64aa5f9d477f8974672eecf1bae10ae1bd3e4f84ad"
+      }
+    }
+  ],
+  "predicateType": "https://cyclonedx.org/bom",
+  "predicate": {
+    "$schema": "http://cyclonedx.org/schema/bom-1.6.schema.json",
+    "bomFormat": "CycloneDX",
+    "specVersion": "1.6",
+    "version": 1,
+    "serialNumber": "urn:uuid:00000000-0000-4000-8000-000000000000",
+    "metadata": {
+      "timestamp": "2026-12-24T11:59:28Z",
+      "component": {
+        "bom-ref": "fixture-requests",
+        "name": "ghcr.io/brizman236/requests",
+        "type": "container",
+        "version": "sha-db4a7a371d2d"
+      }
+    },
+    "components": [
+      {
+        "bom-ref": "fixture-package",
+        "name": "example-package",
+        "version": "1.0.0",
+        "type": "library",
+        "purl": "pkg:pypi/example-package@1.0.0"
+      }
+    ],
+    "dependencies": [
+      {
+        "ref": "fixture-requests",
+        "dependsOn": [
+          "fixture-package"
+        ]
+      }
+    ]
+  }
+}
