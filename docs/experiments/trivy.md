@@ -11,7 +11,11 @@ digest.
 > la politique de sécurité.** Les résultats sont historiques et ne représentent
 > pas l'état de sécurité actuel du projet. Cette expérience n'est pas un
 > pipeline ; le workflow GitHub Actions séparé (`.github/workflows/ci.yml`) n'est
-> pas validé et aucun moteur de décision automatique n'est implémenté.
+> pas validé. Un vérificateur local autonome distinct
+> (`security/verifier/`, 50 tests mockés) vérifie les preuves publiées et la
+> fraîcheur du scan, mais **n'applique pas** la politique de sévérité
+> `CRITICAL`/`HIGH` ni la fraîcheur de la base ; voir
+> [`../security/verifier.md`](../security/verifier.md).
 
 ## 2. Outils et environnement
 
@@ -141,9 +145,11 @@ l'absence de vulnérabilités inconnues ou non encore référencées.
 ### 5.2 Application de la politique
 
 L'image expérimentale présente **62 vulnérabilités `HIGH`**. Selon la politique
-retenue (`CRITICAL`/`HIGH` = refus), elle serait **refusée**. Aucun moteur
-automatique n'a pris cette décision : il s'agit de l'application intellectuelle
-de la règle aux résultats observés.
+retenue (`CRITICAL`/`HIGH` = refus), elle serait **refusée**. Aucun outil
+automatique — ni les scripts, ni le workflow, ni le vérificateur local
+autonome — n'applique cette politique de sévérité : il s'agit de l'application
+intellectuelle de la règle aux résultats observés. Le vérificateur local ne
+contrôle que la fraîcheur du scan.
 
 ### 5.3 Prédicat et preuve
 
@@ -153,9 +159,11 @@ complémentaire dans [`verification.md`](verification.md)). Le prédicat contien
 les éléments nécessaires à la fraîcheur et à la lecture, mais l'extraction des
 métadonnées depuis un **log debug** est fragile et ne doit pas être figée comme
 méthode de pipeline. Le workflow actuel non validé utilise à la place
-`cosign attest --yes --type vuln` sur le rapport JSON brut, sans prédicat
-personnalisé ni collecte explicite des métadonnées de base ; l'écart de format
-reste à trancher.
+`format: 'cosign-vuln'` pour Trivy puis `cosign attest --yes --type vuln` sur le
+rapport produit, sans prédicat personnalisé ni collecte explicite des métadonnées
+de base ; l'écart de format reste à trancher. Le vérificateur local autonome
+attend le type `https://cosign.sigstore.dev/attestation/vuln/v1` et ne lit, pour
+la fraîcheur, que `predicate.metadata.scanStartedOn`/`scanFinishedOn`.
 
 ### 5.4 Trivy exclusivement en CI
 
@@ -164,13 +172,19 @@ La CD future ne relancera pas de scan : elle vérifiera l'attestation produite,
 sa signature, son identité, son digest, sa fraîcheur et sa conformité à la
 politique de sévérité (`ARCH-VULN-02`).
 
+Le vérificateur local autonome, hors CI/CD, couvre déjà l'authenticité,
+l'identité/émetteur, le type, le digest et la fraîcheur du **scan** (24 h depuis
+`scanStartedOn`/`scanFinishedOn`), sans appliquer la politique de sévérité ni
+contrôler la fraîcheur de la base ; il ne constitue pas la CD.
+
 ## 6. Limites de l'expérience
 
 - Commande exacte de scan non journalisée.
 - Expérience strictement locale : hors pipeline, pas de publication officielle
-  de preuves, pas de signature automatique, pas de vérification indépendante.
-  Un workflow GitHub Actions existe séparément, mais il n'est pas validé et
-  n'est pas issu de cette expérience.
+  de preuves, pas de signature automatique, pas de vérification indépendante
+  dans le cadre de l'expérience. Un workflow GitHub Actions existe séparément,
+  mais il n'est pas validé et n'est pas issu de cette expérience ; le
+  vérificateur local autonome est lui aussi distinct de cette expérience.
 - Extraction des métadonnées dépendante du format du log debug.
 - Format de prédicat propre au Lab, non standard et potentiellement à faire
   évoluer ; il diffère du type natif `vuln` utilisé par le workflow actuel non
@@ -182,6 +196,8 @@ politique de sévérité (`ARCH-VULN-02`).
 
 ## 7. Documents liés
 
+- [`../security/verifier.md`](../security/verifier.md) — vérificateur local
+  autonome (distinct de cette expérience ; ne contrôle pas la sévérité).
 - [`../security/vulnerability-policy.md`](../security/vulnerability-policy.md) —
   politique de sévérité et de fraîcheur.
 - [`../architecture/evidence-model.md`](../architecture/evidence-model.md) —

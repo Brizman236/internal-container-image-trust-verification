@@ -10,6 +10,15 @@ pipeline implémenté.
 > workflow GitHub Actions existe séparément (`.github/workflows/ci.yml`, non
 > validé, sans run réussi consigné) ; ces expériences ne sont pas intégrées à ce
 > workflow et ne prouvent pas son fonctionnement.
+>
+> Un **vérificateur local autonome** distinct
+> (`security/verifier/`, 50 tests mockés, politique
+> `security/config/trust/trust-policy.yaml`) est implémenté hors CI/CD et
+> authentifie cryptographiquement les preuves publiées ; il ne modifie pas le
+> statut historique de ces expériences, n'applique ni la sévérité ni la
+> fraîcheur de la base et n'est pas intégré au workflow. Voir
+> [`../security/verifier.md`](../security/verifier.md) et
+> [`../../security/README.md`](../../security/README.md).
 
 ## Documents canoniques
 
@@ -44,6 +53,9 @@ implémentation de pipeline.
   attestations récupérées) : **non versionnés**, à recréer localement dans
   `.lab-artifacts/trivy/` (ignoré par Git).
 - Scripts expérimentaux : [`../../security/scripts/`](../../security/README.md).
+- Vérificateur local autonome (distinct des expériences) : rapports dans
+  `security/reports/verification/` et documentation
+  [`../security/verifier.md`](../security/verifier.md).
 
 ## Anciennes fiches
 

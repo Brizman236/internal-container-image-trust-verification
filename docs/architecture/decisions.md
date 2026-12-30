@@ -19,12 +19,16 @@ Les statuts utilisés sont les suivants :
 | **REMPLACÉE** | Décision ou document historique remplacé par un cadrage plus récent ; ne guide plus la cible et ne doit pas être réutilisé comme vérité active. |
 
 > **Important.** Le statut d'une décision ne décrit pas l'état
-> d'implémentation. À la date du constat (2026-12-22), un workflow GitHub Actions
+> d'implémentation. À la date du constat (2026-12-30), un workflow GitHub Actions
 > unique est présent dans le dépôt (`.github/workflows/ci.yml`), mais il n'est
 > **pas validé** et aucun run réussi n'est consigné. Ses choix de mise en œuvre
-> ne sont pas des décisions architecturales validées. Les décisions validées
-> décrivent la cible à construire ou à vérifier ; les expérimentations locales
-> décrites ailleurs restent des manipulations pédagogiques.
+> ne sont pas des décisions architecturales validées. Un **vérificateur local
+> autonome** (`security/verifier/`, 50 tests mockés) applique hors CI/CD une
+> partie de la politique à des preuves déjà publiées et produit des rapports
+> JSON ; il ne valide pas les décisions et n'applique ni la politique de
+> sévérité ni la fraîcheur de la base. Les décisions validées décrivent la cible
+> à construire ou à vérifier ; les expérimentations locales décrites ailleurs
+> restent des manipulations pédagogiques.
 
 ### 1.1 Vue d'ensemble
 
@@ -80,8 +84,14 @@ de provenance (`ARCH-PRV-04`, proposée).
 **État d'implémentation** : le workflow actuel, non validé, contient une étape
 `actions/attest@v4` avec `subject-name`, `subject-digest`,
 `push-to-registry: true` et `create-storage-record: false`, sans
-`predicate-type` explicite. Aucun run réussi ni vérification de provenance n'est
-consigné ; `ARCH-PRV-04` n'est pas appliquée.
+`predicate-type` explicite. Aucun run réussi n'est consigné et le workflow ne
+vérifie pas la provenance. Le vérificateur local autonome implémente hors
+CI/CD un contrôle de provenance : bundle récupéré authentifié par
+`cosign verify-blob-attestation` avec l'identité, l'émetteur, le type SLSA v1 et
+le digest de la politique, sujets exacts, champs SLSA v1 et comparaison du
+`head_sha` GitHub au `gitCommit` de `resolvedDependencies`. Ce contrôle local
+n'est pas le mécanisme propre à GitHub Artifact Attestations prévu pour la future
+CD et ne valide pas formellement `ARCH-PRV-04`, qui reste proposée.
 
 **Références** : [Signatures et attestations](../security/signing-and-attestations.md)
 §4 ; [Modèle des preuves](evidence-model.md) §3.2 ;
@@ -121,8 +131,12 @@ interne ; vérification future par un mécanisme indépendant.
 `cosign sign --yes` et deux étapes `cosign attest --yes` (`--type cyclonedx` et
 `--type vuln`), sans clé explicite ni configuration Sigstore explicite, via
 `sigstore/cosign-installer@v4.1.4` non épinglé par SHA. Aucun run réussi,
-aucune signature vérifiée et aucune validation du fonctionnement keyless ne sont
-consignés.
+aucune signature vérifiée dans le workflow et aucune validation du fonctionnement
+keyless en CI ne sont consignés. Le vérificateur local autonome contrôle hors
+CI/CD la signature de l'image, l'identité de certificat et l'émetteur OIDC avec
+`cosign verify` (appels séparés), puis authentifie les attestations avec
+`cosign verify-blob-attestation` ; ses tests sont mockés et un rapport réel
+d'exemple (scan Trivy périmé) est versionné.
 
 **Références** : [Signatures et attestations](../security/signing-and-attestations.md)
 §2 et §5 ; [Expérimentations Cosign](../experiments/cosign.md) ;
@@ -152,8 +166,15 @@ exploitables par cette vérification future.
 **Périmètre d'application** : vérification indépendante future, en amont d'une
 livraison ; le Lab s'arrête à la décision de conformité.
 
-**État d'implémentation** : non implémenté. Aucun vérificateur indépendant ni
-workflow CD n'existe. Les scripts de `security/scripts/` restent des contrôles
+**État d'implémentation** : la vérification indépendante par la CD n'est pas
+implémentée : aucun workflow CD n'existe et Argo CD, Kyverno et Kubernetes sont
+suspendus. Un **vérificateur local autonome** (`security/verifier/`, 50 tests
+mockés) est toutefois implémenté hors CI/CD : il applique
+`security/config/trust/trust-policy.yaml` aux preuves publiées, produit des
+rapports atomiques et couvre signature, identité/émetteur, SBOM, provenance,
+digest, fraîcheur du scan et commit GitHub. Il n'applique ni la sévérité ni la
+fraîcheur de la base et ne constitue pas la vérification par le mécanisme de
+livraison futur. Les scripts de `security/scripts/` restent des contrôles
 structurels expérimentaux.
 
 **Références** : [Modèle de sécurité](security-model.md) §8 ;
@@ -189,7 +210,10 @@ n'interprète pas les composants et ne refait pas d'analyse de vulnérabilités.
 `output-file: sbom.cdx.json`, exécutée sur l'image locale taguée
 `sha-<commit>` avant le push et la résolution du digest. L'attestation Cosign
 `--type cyclonedx` vise ensuite le digest résolu. L'action est référencée par
-tag mobile et aucun run réussi n'est consigné.
+tag mobile et aucun run réussi n'est consigné. Le vérificateur local autonome
+vérifie l'attestation SBOM publiée (authenticité, identité, type
+`https://cyclonedx.org/bom`, sujets exacts dépôt/digest) sans interpréter les
+composants.
 
 **Références** : [Signatures et attestations](../security/signing-and-attestations.md)
 §2 ; [Architecture CI](ci-architecture.md) §5.3 ;
@@ -220,9 +244,13 @@ vulnérabilités.
 **Périmètre d'application** : vérification future des SBOM d'images de la chaîne
 interne.
 
-**État d'implémentation** : non implémenté. Le workflow actuel ne comporte aucune
-étape de vérification du SBOM ; il contient seulement une étape de génération et
-une attestation Cosign.
+**État d'implémentation** : le vérificateur local autonome (hors CI/CD) applique
+le périmètre borné : il authentifie l'attestation SBOM publiée avec
+`cosign verify-blob-attestation` (identité, émetteur, type et digest de la
+politique), contrôle le type de prédicat et les sujets exacts, sans interpréter
+les composants ni refaire d'analyse de vulnérabilités. Le workflow actuel, non
+validé, ne comporte en revanche aucune étape de vérification du SBOM ; il
+contient seulement une étape de génération et une attestation Cosign.
 
 **Références** : [Modèle des preuves](evidence-model.md) §3.1 et §4.1 ;
 [Modèle de sécurité](security-model.md) §6.
@@ -253,11 +281,14 @@ Trivy dans la future CD.
 
 **État d'implémentation** : le workflow actuel, non validé, contient une étape
 `aquasecurity/trivy-action@v0.36.0` sur l'image locale `sha-<commit>` avant push
-et avant résolution du digest, avec `format: json`, `scan-type: image`,
-`ignore-unfixed: false`, `vuln-type: os,library`, toutes les sévérités et
-`version: latest`. Aucun `exit-code` ni blocage n'est configuré, aucune
-métadonnées de base n'est collectée explicitement et aucun prédicat enrichi
-n'est construit. Aucun run réussi n'est consigné ; aucun scan CD n'existe.
+et avant résolution du digest, avec `format: 'cosign-vuln'`, `exit-code: '0'`
+et `output: trivy-report.json`. Les options `scan-type`, `ignore-unfixed`,
+`vuln-type`, `severity` et `version` ne sont pas fixées explicitement et suivent
+les valeurs par défaut de l'action. Aucun blocage n'est configuré, aucune
+métadonnée de base n'est collectée explicitement et aucun prédicat enrichi n'est
+construit. Aucun run réussi n'est consigné ; aucun scan CD n'existe. Le
+vérificateur local autonome ne lance pas Trivy : il vérifie uniquement
+l'attestation de vulnérabilités déjà publiée.
 
 **Références** : [Politique de vulnérabilités](../security/vulnerability-policy.md)
 §2 et §3 ; [Expérience Trivy](../experiments/trivy.md) ;
@@ -290,11 +321,16 @@ mettre en œuvre ou à préciser.
 **Périmètre d'application** : vérification future des attestations de
 vulnérabilités ; exigences de fraîcheur applicables aux preuves produites en CI.
 
-**État d'implémentation** : non implémenté. Le workflow actuel ne collecte pas
-explicitement les métadonnées de base, ne contrôle pas la fraîcheur et
-n'applique pas la politique ; les scripts expérimentaux extraient certaines
-métadonnées mais ne contrôlent ni fraîcheur ni cohérence. Aucun processus de
-ré-attestation ou de renouvellement n'est défini.
+**État d'implémentation** : le vérificateur local autonome applique la fraîcheur
+du **scan** : âge calculé depuis `predicate.metadata.scanStartedOn` authentifié,
+strictement inférieur à 24 h, avec dates `scanStartedOn`/`scanFinishedOn`
+RFC3339 non nulles, `finished >= started`, ni futures ; un candidat périmé ou
+invalide est rejeté. Il **n'implémente pas** la fraîcheur de la base de
+vulnérabilités (`updatedAt`, `downloadedAt`, `nextUpdate` ne sont pas lus). Le
+workflow actuel ne collecte pas explicitement les métadonnées de base, ne
+contrôle pas la fraîcheur et n'applique pas la politique ; les scripts
+expérimentaux extraient certaines métadonnées mais ne contrôlent ni fraîcheur ni
+cohérence. Aucun processus de ré-attestation ou de renouvellement n'est défini.
 
 **Références** : [Politique de vulnérabilités](../security/vulnerability-policy.md)
 §3.2, §5 et §9 ; [Modèle des preuves](evidence-model.md) §6.
@@ -324,9 +360,15 @@ comme une exigence acquise.
 **Périmètre d'application** : vérification de la provenance en CI ou par la
 future CD, selon les identités et la politique à valider.
 
-**État d'implémentation** : non appliquée. Le workflow actuel ne vérifie pas la
-provenance et l'étape `actions/attest@v4` ne fixe pas explicitement de
-`predicate-type`. `ARCH-PRV-04` reste proposée.
+**État d'implémentation** : `ARCH-PRV-04` reste **PROPOSÉE** et n'est pas
+formellement validée. Le workflow actuel ne vérifie pas la provenance et
+l'étape `actions/attest@v4` ne fixe pas explicitement de `predicate-type`. Le
+vérificateur local autonome applique hors CI/CD les contrôles de provenance
+configurés dans `security/config/trust/trust-policy.yaml` (authenticité du
+bundle, identité/émetteur, type SLSA v1, dépôt/digest, `buildType`, ref,
+repository, path, `builder.id`, URI d'invocation et `head_sha` comparé au
+`gitCommit`), sans restreindre `event_name` ; cette application locale ne vaut
+pas validation de la décision.
 
 **Références** : [Modèle de sécurité](security-model.md) §6.2 et §7 ;
 [Signatures et attestations](../security/signing-and-attestations.md) §4.4 ;
@@ -360,7 +402,9 @@ de la permission globale `packages: write` et pousse les tags `sha-<commit>` et
 `latest` vers `ghcr.io/brizman236/<service>`. Ce namespace et ce format diffèrent
 du placeholder documentaire et ne valent pas confirmation de `ARCH-REG-01` ;
 aucun run réussi, aucune vérification des droits, de la visibilité ou de la
-récupération n'est consigné.
+récupération n'est consigné. Le vérificateur local autonome accepte une référence
+`image@sha256:<digest>` de registre quelconque (dont GHCR) sans confirmer pour
+autant le choix du registre officiel.
 
 **Références** : [Architecture CI](ci-architecture.md) §7.3 ;
 [Workflows GitHub Actions](../pipelines/github-actions.md) §5 ;
@@ -456,15 +500,16 @@ au §1.
 Aucune décision active du registre n'est classée **ABANDONNÉE**. Une piste
 historique explicitement écartée ne doit jamais être présentée comme actuelle.
 
-## 5. État observé du workflow actuel (constat du 2026-12-22)
+## 5. État observé du workflow actuel (constat du 2026-12-30)
 
 Un unique fichier `.github/workflows/ci.yml` est suivi et poussé sur
-`origin/main` (commits `239e434` à `b4e6022`, 22 décembre 2026). Ce constat
+`origin/main` (commits `239e434` à `23bd405`, 22 au 28 décembre 2026). Ce constat
 factuel **ne crée aucune décision validée** et ne transforme pas les choix
 d'implémentation en architecture approuvée :
 
-- déclencheur `workflow_dispatch` uniquement ; le déclenchement `push` sur
-  `main` est commenté et aucune garde n'impose `refs/heads/main` ;
+- déclencheurs `workflow_dispatch` **et** `push` sur `main` (lignes 17-21), alors
+  que le commentaire du fichier (lignes 15-16) affirme encore que le push est
+  désactivé ; aucune garde n'impose `refs/heads/main` à un lancement manuel ;
 - un seul job `build-and-push`, matrice `requests`, `documents`,
   `notifications`, `fail-fast: false`, sans règle `concurrency` ;
 - permissions globales `contents: read`, `packages: write`, `id-token: write`,
@@ -473,15 +518,28 @@ d'implémentation en architecture approuvée :
 - construction locale Buildx/BuildKit `linux/amd64` par cible du `Dockerfile`,
   tags `latest` et `sha-<commit>`, labels OCI de source, titre, vendor, version,
   révision et date ;
-- étapes Syft et Trivy sur le tag local avant publication ; Trivy en JSON non
-  bloquant, sans collecte explicite des métadonnées de base ni prédicat enrichi ;
+- étapes Syft et Trivy sur le tag local avant publication ; Trivy avec
+  `format: 'cosign-vuln'`, `exit-code: '0'` et `output: trivy-report.json`, les
+  autres options (`scan-type`, `ignore-unfixed`, `vuln-type`, `severity`,
+  `version`) n'étant pas fixées et suivant les valeurs par défaut de l'action ;
+  aucune collecte explicite des métadonnées de base ni prédicat enrichi ;
 - connexion GHCR et push des tags avant résolution du digest et avant
   signature/attestation ;
 - étapes Cosign et `actions/attest@v4` présentes, actions non épinglées par
   SHA, versions flottantes et provenance sans `predicate-type` explicite ;
 - aucun run réussi ni preuve récupérée n'est documenté dans le dépôt.
 
-Les choix ci-dessus restent **à confirmer** ou à corriger. Les décisions
+**Vérificateur local autonome (hors workflow).** `security/verifier/` (quatre
+modules) est implémenté et testé par 50 tests mockés (85 tests avec
+l'application), avec la politique `security/config/trust/trust-policy.yaml`
+(empreinte SHA-256
+`3475ea9a74d848423b11c98184824127f2ec37b6bb462beb13f713b3b0b7df2e`), des
+rapports atomiques dans `security/reports/verification/` et un exemple réel de
+`REJECT` pour scan Trivy périmé. Il n'est intégré ni au workflow ni à une CD,
+n'applique ni la sévérité ni la fraîcheur de la base, et ne valide aucune
+décision.
+
+Les choix du workflow restent **à confirmer** ou à corriger. Les décisions
 `ARCH-*` conservent leurs statuts : `ARCH-PRV-04` est proposée,
 `ARCH-REG-01` est à confirmer, `ARCH-CD-01` et `INFRA-01` sont suspendues. Les
 éléments de l'ancien registre `DEC-001` à `DEC-029` restent historiques et
@@ -494,6 +552,9 @@ remplacés ; ils ne doivent pas être réutilisés comme vérité active.
 - `ARCH-CD-01` et `INFRA-01` restent **suspendues**.
 - Le workflow `.github/workflows/ci.yml` existe mais n'est **pas validé** ; ses
   choix d'implémentation ne modifient pas ce registre.
+- Le vérificateur local autonome (`security/verifier/`) est implémenté et testé
+  hors CI/CD ; son existence ne modifie aucun statut de décision et ne vaut pas
+  validation d'`ARCH-PRV-04`.
 - Les expérimentations décrites dans [`../experiments/`](../experiments/README.md)
   ne modifient aucune décision et ne constituent pas des étapes obligatoires de
   pipeline.

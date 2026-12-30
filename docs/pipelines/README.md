@@ -1,13 +1,18 @@
 # Pipelines CI/CD (Lab 1)
 
-> **Statut : un workflow existe, il n'est pas validé.**
-> Le dépôt contient `.github/workflows/ci.yml` (commits `239e434` à `b4e6022`
-> du 22 décembre 2026) : déclenchement `workflow_dispatch` seul, job unique avec
-> matrice des trois services et étapes Buildx, Syft, Trivy, GHCR, Cosign et
-> `actions/attest@v4`. Aucun run réussi n'est consigné. Les parcours cibles
-> Pull Request et publication après fusion `main` ne sont pas implémentés. La
-> phase actuelle reste limitée à la **CI** ; Kubernetes, Argo CD et Kyverno sont
-> suspendus et ne sont pas requis.
+> **Statut : un workflow existe, il n'est pas validé ; un vérificateur local
+> autonome existe hors CI/CD.**
+> Le dépôt contient `.github/workflows/ci.yml` (commits `239e434` à `23bd405`,
+> 22 au 28 décembre 2026) : déclencheurs `workflow_dispatch` **et** `push` sur
+> `main` (commentaire contradictoire affirmant le contraire), job unique avec
+> matrice des trois services et étapes Buildx, Syft, Trivy
+> (`format: 'cosign-vuln'`, `exit-code: '0'`), GHCR, Cosign et
+> `actions/attest@v4`. Aucun run réussi n'est consigné. Les parcours cibles Pull
+> Request et publication après fusion `main` ne sont pas implémentés. Un
+> vérificateur local autonome (`security/verifier/`, 50 tests mockés) applique
+> la politique aux preuves publiées et produit des rapports, sans être intégré
+> au workflow ni à une CD et sans appliquer la sévérité ni la fraîcheur de la
+> base. Kubernetes, Argo CD et Kyverno sont suspendus et ne sont pas requis.
 
 ## Périmètre actuel
 
@@ -15,6 +20,11 @@
   provenance GitHub Artifact Attestations SLSA Provenance v1, attestation de
   vulnérabilités Trivy), signer avec Cosign (image, SBOM, attestation de
   vulnérabilités) et publier dans un registre OCI (GHCR à confirmer).
+- **Vérificateur local autonome (existant, hors CI/CD)** : vérifie les preuves
+  déjà publiées d'une image épinglée par digest `sha256` et produit un rapport
+  JSON atomique ; politique `security/config/trust/trust-policy.yaml` ; limites :
+  pas de sévérité ni de fraîcheur de base. Voir
+  [`../security/verifier.md`](../security/verifier.md).
 - **CD future** : vérification indépendante des preuves par digest et décision
   de conformité (`ARCH-PRV-03`). Mécanisme suspendu (`ARCH-CD-01`, `INFRA-01`).
 - **Pas de nouveau scan Trivy en CD** (`ARCH-VULN-01`).
@@ -28,8 +38,9 @@
 
 ## Travail à concevoir ou à valider avant implémentation
 
-1. Statuer sur le workflow actuel non validé : déclencheur `workflow_dispatch`,
-   absence de garde de branche, job unique/matrice, `fail-fast` et concurrence.
+1. Statuer sur le workflow actuel non validé : déclencheurs `workflow_dispatch`
+   et `push` sur `main` (commentaire contradictoire), absence de garde de branche
+   pour le déclenchement manuel, job unique/matrice, `fail-fast` et concurrence.
 2. Confirmer le registre cible (`ARCH-REG-01`), le namespace GHCR, les
    permissions et les modalités de publication.
 3. Définir les déclencheurs, jobs, dépendances et règles de concurrence des
@@ -41,10 +52,12 @@
 6. Définir les formats et la publication des preuves OCI (JSON/SARIF, type
    d'attestation de vulnérabilités), l'ordre publication/preuves, les tags et
    l'atomicité.
-7. Implémenter les contrôles de fraîcheur, de politique, de blocage ou de refus,
-   le traitement des erreurs techniques et le renouvellement.
+7. Compléter et intégrer le vérificateur local : politique de sévérité,
+   fraîcheur de la base, puis décision d'intégration en CI/CD ou hors pipeline ;
+   traiter les erreurs techniques et le renouvellement.
 8. Écrire les tests d'intégration et les cas de refus, et définir la
-   conservation/audit des preuves.
+   conservation/audit des preuves (les 50 tests mockés du vérificateur ne
+   remplacent pas un test de bout en bout).
 
 ## Ce qui ne définit pas le pipeline
 
@@ -58,6 +71,7 @@
   de la chaîne de confiance.
 - Les versions et commandes d'expérience ne sont pas figées pour la cible.
 
-Voir aussi : [`../architecture/ci-architecture.md`](../architecture/ci-architecture.md),
+Voir aussi : [`../security/verifier.md`](../security/verifier.md),
+[`../architecture/ci-architecture.md`](../architecture/ci-architecture.md),
 [`../architecture/decisions.md`](../architecture/decisions.md),
 [`../roadmap.md`](../roadmap.md).

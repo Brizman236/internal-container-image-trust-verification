@@ -11,8 +11,13 @@ la vérification future.
 > unique (`.github/workflows/ci.yml`) est présent depuis le 22 décembre 2026,
 > mais il n'est pas validé et aucun run réussi n'est consigné. Ses étapes
 > (Buildx, Syft, Trivy, GHCR, Cosign, `actions/attest@v4`) ne suffisent pas à
-> établir la conformité à la cible. Les éléments observés lors des expériences
-> locales sont signalés comme tels et ne constituent pas une implémentation.
+> établir la conformité à la cible. Un **vérificateur local autonome**
+> (`security/verifier/`, 50 tests mockés) implémente hors CI/CD une partie des
+> contrôles sur les preuves publiées : signature, identité/émetteur, SBOM,
+> provenance, digest, fraîcheur du scan et commit GitHub, avec rapports JSON
+> atomiques. Il n'applique ni la sévérité ni la fraîcheur de la base et ne
+> remplace pas la future CD. Les éléments observés lors des expériences locales
+> sont signalés comme tels et ne constituent pas une implémentation.
 
 ## 2. Identité de l'image : digest et tag
 
@@ -92,7 +97,12 @@ Un `builder-id` déclaré dans un document non authentifié, ou même dans un
 prédicat signé par une identité non autorisée, n'établit pas la confiance. La
 vérification doit contrôler l'identité du signataire et la cohérence des champs
 avec la politique. La politique stricte `ARCH-PRV-04` est **proposée** : elle
-n'est pas encore validée formellement.
+n'est pas encore validée formellement. Le vérificateur local autonome
+authentifie le bundle de provenance publié avec `cosign verify-blob-attestation`
+(identité, émetteur, type SLSA v1 et digest de la politique), puis contrôle les
+champs SLSA configurés et compare le `head_sha` du run GitHub au `gitCommit` de
+`resolvedDependencies` ; il ne restreint pas `event_name` et ne vaut pas
+validation de `ARCH-PRV-04`.
 
 ### 3.3 Rapport et attestation de vulnérabilités
 
@@ -110,6 +120,10 @@ scan, les métadonnées de la base de vulnérabilités, la synthèse par sévér
 le rapport complet. Ce format expérimental n'est pas nécessairement le schéma
 définitif de l'attestation cible ; l'écart de format observé avec Cosign est
 documenté dans [`../experiments/verification.md`](../experiments/verification.md).
+La politique du vérificateur local attend le type Cosign
+`https://cosign.sigstore.dev/attestation/vuln/v1` et ne lit, côté contenu, que
+les dates `predicate.metadata.scanStartedOn`/`scanFinishedOn` pour la fraîcheur ;
+elle n'interprète ni les vulnérabilités ni les métadonnées de base.
 
 ## 4. Relations entre image, digest et preuves
 
@@ -145,6 +159,7 @@ flowchart LR
   SBOM --> REG
   VULN --> REG
 
+  REG -.->|"récupération par digest"| LOCAL["Vérificateur local autonome<br/>hors CI/CD — implémenté"]
   REG -.->|"récupération par digest"| VERIF["Vérificateur futur<br/>CD suspendue"]
   PROV -.-> VERIF
 ```
@@ -157,6 +172,13 @@ flowchart LR
 | **SBOM** | Signature valide, signataire autorisé, rattachement exact au digest. | L'exhaustivité du SBOM ni l'absence de composants dangereux. |
 | **Provenance** | Authenticité via GitHub Artifact Attestations, identité/émetteur autorisés, dépôt/workflow/branche/commit/digest conformes (`ARCH-PRV-04`, proposée). | Que le code source est exempt de vulnérabilités ou que l'image est conforme à la politique de vulnérabilités. |
 | **Attestation de vulnérabilités** | Signature valide, signataire autorisé, type d'attestation, digest, métadonnées de scan, fraîcheur du rapport et de la base, politique de sévérité. | L'absence de vulnérabilités non encore référencées dans la base. |
+
+**État local (hors CI/CD).** Le vérificateur autonome authentifie les preuves
+publiées et contrôle signature image, identité/émetteur, SBOM, provenance,
+digest, sujets exacts, fraîcheur du scan (24 h sur
+`scanStartedOn`/`scanFinishedOn`) et commit GitHub. Il **ne contrôle pas** la
+fraîcheur de la base (`updatedAt`, `downloadedAt`, `nextUpdate`) ni la politique
+de sévérité. Le workflow actuel ne vérifie aucune preuve.
 
 ## 5. Modèle cryptographique et politique
 
@@ -181,7 +203,12 @@ digest ne doit pas être acceptée.
 - **GitHub Artifact Attestations** produit et authentifie la provenance avec son
   propre mécanisme de signature et de vérification, lié à l'identité OIDC du
   workflow. Il ne faut pas présenter Cosign et GitHub Artifact Attestations comme
-  un mécanisme unique interchangeable.
+  un mécanisme unique interchangeable. Le vérificateur local autonome
+  authentifie toutefois le bundle de provenance récupéré avec
+  `cosign verify-blob-attestation` (identité, émetteur, type et digest de la
+  politique), puis valide les champs SLSA v1 ; ce chemin local est distinct du
+  mécanisme cible de la future CD et ne fait pas de Cosign le producteur de la
+  provenance.
 
 Dans le workflow actuel non validé, Cosign exécute `cosign sign` sur l'image et
 `cosign attest` avec les types natifs `cyclonedx` et `vuln` ; GitHub Artifact
@@ -192,19 +219,25 @@ des formats, ni la validité cryptographique des preuves produites.
 ## 6. Fraîcheur et temps
 
 La fraîcheur est une propriété essentielle de l'attestation de vulnérabilités.
-Lors de la vérification future, les éléments suivants devront être examinés :
-
-- la date réelle du scan ;
-- la fraîcheur de la base de vulnérabilités utilisée ;
-- la cohérence des métadonnées ;
-- l'association du rapport/prédicat au digest exact de l'image ;
-- l'authenticité de l'attestation.
+La vérification doit examiner la date réelle du scan, la fraîcheur de la base de
+vulnérabilités utilisée, la cohérence des métadonnées, l'association au digest
+exact et l'authenticité de l'attestation.
 
 ### 6.1 Règle des 24 heures
 
 La durée maximale de fraîcheur du rapport est fixée à **24 heures au moment de la
 vérification** (`ARCH-VULN-02`). Une date absente, invalide, incohérente ou trop
 ancienne doit conduire à un refus.
+
+**Implémentation locale.** Le vérificateur autonome applique cette règle
+uniquement à partir du prédicat **authentifié** :
+`predicate.metadata.scanStartedOn` et `scanFinishedOn` doivent être des
+horodatages RFC3339 avec fuseau, non nuls et non futurs, avec
+`scanFinishedOn >= scanStartedOn`. L'âge est calculé depuis `scanStartedOn` et
+doit être **strictement inférieur** à `max_delay` (24 h, soit 86 400 s) ; un âge
+égal ou supérieur est refusé. Il n'utilise aucune date de repli (scanner, rapport
+ou base). Un candidat invalide ou périmé est rejeté ; un autre candidat valide du
+même type peut être sélectionné.
 
 ### 6.2 Base de vulnérabilités
 
@@ -220,7 +253,10 @@ invalide, incohérente ou périmée.
 > pas le contrôle de cohérence avec le téléchargement, le scan et le moment de la
 > vérification.
 
-Le texte de décision fixe la limite de 24 heures pour le rapport ; il ne fixe pas
+**État d'implémentation.** Ni le vérificateur local ni la politique YAML
+n'appliquent ce contrôle : `updatedAt`, `downloadedAt` et `nextUpdate` ne sont
+pas lus. Le workflow actuel ne collecte pas ces métadonnées explicitement. Le
+texte de décision fixe la limite de 24 heures pour le rapport ; il ne fixe pas
 de seconde durée chiffrée distincte pour la base. Les critères opératoires précis
 du contrôle de fraîcheur de la base restent à implémenter et à tester, sans
 affaiblir les refus exigés.
@@ -249,35 +285,52 @@ renouvellement) n'est pas encore défini. Les éléments à trancher comprennent
 - le traitement des erreurs techniques, des bases indisponibles ou incomplètes ;
 - la gestion des signatures et des certificats éphémères.
 
-**État observé du workflow actuel (non validé).** Le workflow pousse les tags
-`sha-<commit>` et `latest` vers `ghcr.io/brizman236/<service>`, puis résout le
-digest après le push avec `docker image inspect` et `RepoDigests[0]`. Il signe
-et atteste ensuite `IMAGE@digest` avec Cosign, et invoque `actions/attest@v4`
-avec `push-to-registry: true` et `create-storage-record: false`. Les tags
-mutables sont donc publiés avant les preuves, le SBOM et le rapport Trivy sont
-produits avant la résolution du digest, et aucun test de récupération ou de
-découverte n'est consigné. Ces choix ne sont pas validés ; ils ne remplacent pas
-la définition du mécanisme cible.
+**État observé du workflow actuel (non validé).** Le workflow se déclenche sur
+`workflow_dispatch` **et** `push` sur `main` (malgré un commentaire contraire),
+pousse les tags `sha-<commit>` et `latest` vers
+`ghcr.io/brizman236/<service>`, puis résout le digest après le push avec
+`docker image inspect` et `RepoDigests[0]`. Il signe et atteste ensuite
+`IMAGE@digest` avec Cosign, et invoque `actions/attest@v4` avec
+`push-to-registry: true` et `create-storage-record: false`. Les tags mutables
+sont donc publiés avant les preuves, le SBOM et le rapport Trivy (`format:
+'cosign-vuln'`, `exit-code: '0'`, autres options par défaut) sont produits avant
+la résolution du digest, et aucun test de récupération ou de découverte n'est
+consigné. Ces choix ne sont pas validés ; ils ne remplacent pas la définition du
+mécanisme cible. Le vérificateur local autonome, hors workflow, sait récupérer
+et contrôler des preuves publiées et a produit un rapport réel d'exemple, sans
+que cela valide le workflow.
 
 En attendant, les expériences locales montrent que les preuves peuvent être
 publiées et récupérées dans un registre OCI local, mais ce mode n'est pas la
 cible de production.
 
-## 8. Ce que le vérificateur futur devra faire
+## 8. Vérificateur local et vérificateur futur
 
-Pour chaque image présentée par son digest, le vérificateur futur devra :
+Le **vérificateur local autonome** (`security/verifier/`, documenté dans
+[`../security/verifier.md`](../security/verifier.md)) est implémenté et testé
+hors CI/CD pour une image présentée par son digest `sha256` :
 
-1. récupérer l'image et les preuves dans le registre ;
-2. vérifier la signature de l'image et l'identité du signataire ;
-3. vérifier la provenance via GitHub Artifact Attestations et la politique
-   `ARCH-PRV-04` (proposée) ;
-4. vérifier la signature du SBOM, l'identité du signataire et le digest, sans
+1. récupère les preuves publiées via Cosign et l'API GitHub ;
+2. vérifie signature, certificat et transparence de l'image, puis l'identité et
+   l'émetteur OIDC par des appels `cosign verify` séparés ;
+3. authentifie le bundle de provenance par `cosign verify-blob-attestation`,
+   contrôle le type SLSA v1, les sujets exacts (dépôt et digest), les champs
+   SLSA configurés et compare le `head_sha` du run GitHub au `gitCommit` de
+   `resolvedDependencies` (`ARCH-PRV-04` reste **proposée**, `event_name` non
+   restreint) ;
+4. authentifie l'attestation SBOM, son type et ses sujets exacts, sans
    interpréter les composants ;
-5. vérifier la signature, le type, le digest, les métadonnées, la fraîcheur et la
-   politique de sévérité de l'attestation de vulnérabilités ;
-6. refuser toute preuve absente, invalide, incohérente, périmée ou non conforme ;
-7. produire une décision de conformité, sans déployer l'image dans le Lab.
+5. authentifie l'attestation de vulnérabilités, son type et ses sujets exacts,
+   et contrôle la fraîcheur du scan (24 h depuis
+   `scanStartedOn`/`scanFinishedOn`, strictement <), sans appliquer la politique
+   de sévérité ni la fraîcheur de la base ;
+6. rejette si une preuve requise est absente, invalide, mal rattachée ou
+   périmée, ou en cas d'erreur technique (fail-closed) ;
+7. écrit un rapport JSON atomique avec la décision `ACCEPT`/`REJECT`, sans
+   déployer l'image.
 
-Ce mécanisme n'est pas implémenté et le volet CD est suspendu. Le détail des
-contrôles figure dans [`security-model.md`](security-model.md) et
+Le **vérificateur futur de la CD**, lui, n'est pas implémenté et le volet CD est
+suspendu. Il devra en outre contrôler la fraîcheur de la base et appliquer la
+politique de sévérité. Le détail des contrôles figure dans
+[`security-model.md`](security-model.md) et
 [`../security/vulnerability-policy.md`](../security/vulnerability-policy.md).

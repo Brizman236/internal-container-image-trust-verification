@@ -6,19 +6,28 @@ Ce document décrit l'organisation **cible** des workflows GitHub Actions du Lab
 et l'état factuel du workflow actuellement présent dans le dépôt. Il précise les
 déclencheurs, les responsabilités et les sorties attendues.
 
-> **Statut vérifié (2026-12-22) : un workflow unique existe, il n'est pas validé.**
-> Le dépôt contient `.github/workflows/ci.yml` (commits `239e434` à `b4e6022`),
-> déclenché uniquement par `workflow_dispatch`, avec un job unique et une matrice
-> `requests` / `documents` / `notifications`. Aucun run réussi ni preuve
-> récupérée n'est consigné. Les parcours Pull Request et publication après
-> fusion dans `main` restent des **cibles non implémentées**. Les noms de
-> fichiers cibles, de jobs, de branches de publication, d'actions tierces et
-> d'organisations GitHub ne sont pas validés et ne doivent pas être inventés.
+> **Statut vérifié (2026-12-30) : un workflow unique existe, il n'est pas validé.**
+> Le dépôt contient `.github/workflows/ci.yml` (commits `239e434` à `23bd405`),
+> déclenché par `workflow_dispatch` **et** `push` sur `main` (lignes 17-21 ;
+> le commentaire du fichier affirme encore que le push est désactivé), avec un
+> job unique et une matrice `requests` / `documents` / `notifications`. Aucun
+> run réussi ni preuve récupérée n'est consigné. Les parcours Pull Request et
+> publication après fusion dans `main` restent des **cibles non implémentées**
+> au sens de l'architecture cible. Les noms de fichiers cibles, de jobs, de
+> branches de publication, d'actions tierces et d'organisations GitHub ne sont
+> pas validés et ne doivent pas être inventés.
+>
+> Un **vérificateur local autonome** (`security/verifier/`, 50 tests mockés,
+> politique `security/config/trust/trust-policy.yaml`, rapports dans
+> `security/reports/verification/`) est implémenté hors CI/CD ; il n'est intégré
+> ni à ce workflow ni à une CD et n'applique ni la sévérité ni la fraîcheur de la
+> base.
 
 La documentation décrit donc une **conception cible** et, séparément, l'état
 observé du workflow actuel. Elle ne remplace pas une implémentation testée. Les
-expériences locales de `security/` et `experiments/` ne sont pas des workflows
-et ne doivent pas être présentées comme telles.
+expériences locales de `security/` et `experiments/`, ainsi que les scripts
+expérimentaux, ne sont pas des workflows et ne doivent pas être présentées comme
+telles ; le vérificateur local autonome est un outil distinct, non intégré.
 
 ## 2. Principes d'organisation
 
@@ -148,22 +157,27 @@ flowchart TD
 
 > **Cible non implémentée.** Le diagramme représente des responsabilités cibles
 > du parcours de publication après fusion dans `main`. Le workflow actuel
-> (`ci.yml`, non validé) ne réalise pas ce parcours : il se déclenche
-> manuellement et suit l'ordre décrit au §5.
+> (`ci.yml`, non validé) se déclenche aussi sur `push` dans `main` et
+> `workflow_dispatch`, mais ne réalise pas ce parcours cible et suit l'ordre
+> décrit au §5.
 
 ## 5. Workflow actuel observé (non validé)
 
 Le seul fichier de workflow présent est `.github/workflows/ci.yml`, intitulé
 « Build, Scan, Attest & Push ». Il a été ajouté et modifié par les commits
-`239e434` à `b4e6022` du 22 décembre 2026. Aucune trace de run réussi ni de
-preuve récupérée n'est conservée dans le dépôt. Ce workflow ne constitue pas
-une validation de l'architecture cible ni des décisions `ARCH-*`.
+`239e434` à `23bd405` (22 au 28 décembre 2026). Aucune trace de run réussi ni de
+preuve récupérée n'est conservée dans le dépôt. Ce workflow ne constitue pas une
+validation de l'architecture cible ni des décisions `ARCH-*`. Le vérificateur
+local autonome (`security/verifier/`) est hors workflow et n'est appelé par
+aucune étape.
 
 ### 5.1 Déclencheur, job et matrice
 
-- **Déclencheur** : `workflow_dispatch` uniquement ; le bloc `push` sur `main`
-  est entièrement commenté. Aucune garde n'impose `refs/heads/main` : un
-  lancement manuel peut viser une autre référence.
+- **Déclencheurs** : `workflow_dispatch` **et** `push` sur `main` (lignes 17-21),
+  alors que le commentaire du fichier (lignes 15-16) affirme encore que le push
+  sur `main` est désactivé : incohérence interne à documenter sans modifier le
+  workflow. Aucune garde n'impose `refs/heads/main` à un lancement manuel : il
+  peut viser une autre référence.
 - **Job unique** : `build-and-push`, exécuté sur `ubuntu-latest`.
 - **Matrice** : `include` avec `requests`, `documents`, `notifications` ;
   `fail-fast: false` ; chaque instance construit la cible de même nom du
@@ -187,7 +201,8 @@ Actions et outils référencés (aucun n'est épinglé par commit SHA) :
 - `docker/setup-buildx-action@v3`
 - `docker/build-push-action@v6`
 - `anchore/sbom-action@v0`
-- `aquasecurity/trivy-action@v0.36.0` avec `version: latest`
+- `aquasecurity/trivy-action@v0.36.0` (options non fixées : valeurs par défaut de
+  l'action)
 - `docker/login-action@v3`
 - `sigstore/cosign-installer@v4.1.4`
 - `actions/attest@v4`
@@ -204,10 +219,11 @@ Actions et outils référencés (aucun n'est épinglé par commit SHA) :
 3. Génération Syft sur l'image locale taguée `sha-<commit>` :
    `anchore/sbom-action@v0`, `format: cyclonedx-json`, sortie
    `sbom.cdx.json`.
-4. Scan Trivy sur la même image locale : `format: json`,
-   `ignore-unfixed: false`, `vuln-type: os,library`, toutes les sévérités
-   (`CRITICAL,HIGH,MEDIUM,LOW,UNKNOWN`), `scan-type: image`, sortie
-   `trivy-report.json`. Aucun `exit-code` ni étape de refus n'est configuré.
+4. Scan Trivy sur la même image locale : `format: 'cosign-vuln'`,
+   `exit-code: '0'` (explicitement non bloquant), sortie `trivy-report.json`.
+   Les options `scan-type`, `ignore-unfixed`, `vuln-type`, `severity` et
+   `version` ne sont pas renseignées et suivent les valeurs par défaut de
+   l'action. Aucune étape de refus ni aucun gate ne sont configurés.
 5. Connexion à GHCR avec `docker/login-action@v3`, `github.actor` et
    `secrets.GITHUB_TOKEN`.
 6. Push des tags `sha-<commit>` puis `latest` vers
@@ -225,28 +241,36 @@ Actions et outils référencés (aucun n'est épinglé par commit SHA) :
 ### 5.4 Écarts avec la cible et choix non validés
 
 - Le parcours Pull Request (tests, SAST, SCA, détection de secrets, Trivy
-  préliminaire) et le parcours de publication sur push `main` ne sont pas
-  implémentés par ce workflow manuel.
-- Le déclencheur manuel n'est pas restreint à `main` ; le workflow ne réalise
-  pas la séparation des déclencheurs décrite en §3 et §4.
+  préliminaire) et le parcours cible de publication après fusion `main` ne sont
+  pas implémentés : le workflow réagit aussi au `push` sur `main`, mais suit
+  l'ordre non validé décrit ci-dessus et ne réalise pas les contrôles cibles.
+- Le déclenchement `workflow_dispatch` n'est pas restreint à `main` ; le
+  commentaire contraire sur le push et le déclenchement `push` effectif
+  constituent une incohérence interne. Le workflow ne réalise pas la séparation
+  des déclencheurs décrite en §3 et §4.
 - Le workflow est monolithique : permissions globales, pas de séparation des
   privilèges entre étapes, pas de règle de concurrence.
 - Le SBOM et le rapport Trivy sont produits sur le tag local avant le push et
   la résolution du digest ; les tags mutables `latest` et `sha-<commit>` sont
   poussés avant les preuves ; aucun rollback ni atomicité n'est défini.
-- Trivy n'applique pas la politique `CRITICAL`/`HIGH` : aucun `exit-code`, gate
-  ou refus n'est configuré. Les métadonnées de base ne sont pas collectées
-  explicitement et aucun prédicat enrichi n'est construit.
-- Le format d'attestation de vulnérabilités utilise le type natif Cosign `vuln`,
-  distinct du prédicat personnalisé expérimental ; ce choix n'est pas arbitré.
+- Trivy n'applique pas la politique `CRITICAL`/`HIGH` : `exit-code: '0'` est
+  fixé explicitement et aucun gate ni étape de refus n'est configuré. Les
+  métadonnées de base ne sont pas collectées explicitement et aucun prédicat
+  enrichi n'est construit ; les autres options suivent les défauts de l'action.
+- Le format d'attestation de vulnérabilités utilise le type natif Cosign `vuln`
+  sur un rapport `format: 'cosign-vuln'`, distinct du prédicat personnalisé
+  expérimental ; ce choix n'est pas arbitré.
 - Le registre cible dans le code (`ghcr.io/brizman236/<service>`) ne correspond
   pas au placeholder `ghcr.io/OWNER/REPOSITORY/IMAGE` et ne confirme pas
   `ARCH-REG-01`.
 - Les actions ne sont pas épinglées par SHA, plusieurs versions sont flottantes
-  (`@v0`, `@v3`, `@v4`, `@v6`, `version: latest`) et les labels OCI
-  (`vendor=github.actor`) ne sont pas documentés comme choix validé.
+  (`@v0`, `@v3`, `@v4`, `@v6`) et les labels OCI (`vendor=github.actor`) ne sont
+  pas documentés comme choix validé.
 - Aucun run réussi, aucune exécution keyless, aucune récupération de preuve et
   aucun test négatif ne sont consignés.
+- Le vérificateur local autonome existe hors workflow (50 tests mockés) mais
+  n'est intégré ni à la CI ni à la CD ; il n'applique ni la sévérité ni la
+  fraîcheur de la base.
 
 Les points à arbitrer sont détaillés dans
 [`../architecture/ci-architecture.md`](../architecture/ci-architecture.md) §9.2
@@ -281,10 +305,15 @@ relèvent de la mise en œuvre sécurisée des workflows.
 
 Le workflow de vérification CD n'est **pas** décrit comme un composant actif :
 
-- la phase actuelle est limitée à la CI ;
+- la phase actuelle est limitée à la CI, complétée par un vérificateur local
+  autonome hors CI/CD ;
 - le mécanisme de livraison est suspendu (`ARCH-CD-01`, `INFRA-01`) ;
-- la vérification indépendante est une exigence architecturale validée
-  (`ARCH-PRV-03`), mais elle n'est pas implémentée ;
+- la vérification indépendante par la future CD est une exigence architecturale
+  validée (`ARCH-PRV-03`), mais elle n'est pas implémentée : le vérificateur
+  local autonome (`security/verifier/`) applique déjà hors CI/CD une partie de
+  la politique (signature, identité/émetteur, SBOM, provenance, digest,
+  fraîcheur du scan, commit GitHub) et produit des rapports atomiques, sans
+  appliquer la sévérité ni la fraîcheur de la base ;
 - la CD future ne relancera pas Trivy dans le modèle cible : elle vérifiera
   l'attestation de vulnérabilités produite en CI et sa fraîcheur.
 
@@ -295,16 +324,17 @@ vérifiables par digest. Voir [`../roadmap.md`](../roadmap.md).
 
 | Élément | État |
 |---|---|
-| `.github/workflows/ci.yml` | **Présent, non validé** : déclenchement `workflow_dispatch` seul, job unique avec matrice des trois services, Buildx, Syft, Trivy, GHCR, Cosign et `actions/attest@v4` ; aucun run réussi consigné |
+| `.github/workflows/ci.yml` | **Présent, non validé** : déclencheurs `workflow_dispatch` et `push` sur `main` (commentaire contradictoire), job unique avec matrice des trois services, Buildx, Syft, Trivy (`format: 'cosign-vuln'`, `exit-code: '0'`), GHCR, Cosign et `actions/attest@v4` ; aucun run réussi consigné |
 | Workflow Pull Request cible | Non implémenté |
-| Workflow publication sur push `main` cible | Non implémenté ; le workflow actuel est manuel uniquement |
+| Workflow publication sur `push` `main` cible | Non implémenté au sens de la cible ; le workflow actuel réagit aussi au `push` sur `main` mais reste non validé |
 | Workflow CD | Suspendu, non implémenté |
+| Vérificateur local autonome | Implémenté et testé (50 tests mockés) hors CI/CD ; politique YAML, rapports atomiques ; n'applique ni la sévérité ni la fraîcheur de la base ; non intégré |
 | Syft en CI | Étape présente dans le workflow actuel, non validée |
 | GitHub Artifact Attestations | Étape `actions/attest@v4` présente, non validée |
-| Cosign keyless en CI | Étapes Cosign présentes sans clé explicite ; cible keyless et paramètres Sigstore non validés |
-| Trivy en CI | Étape présente ; JSON non bloquant, sans métadonnées de base ni politique appliquée |
+| Cosign keyless en CI | Étapes Cosign présentes sans clé explicite ; cible keyless et paramètres Sigstore non validés ; vérification keyless par le vérificateur local seulement |
+| Trivy en CI | Étape présente : `format: 'cosign-vuln'`, `exit-code: '0'`, autres options par défaut, sans métadonnées de base ni politique appliquée |
 | GHCR | À confirmer (`ARCH-REG-01`) ; le workflow référence `ghcr.io/brizman236/<service>` sans run validé |
-| Expériences locales | Réalisées ; voir `docs/experiments/` |
+| Expériences locales | Réalisées ; voir `docs/experiments/` ; distinctes du vérificateur local |
 
 Les points à trancher avant validation ou implémentation sont détaillés dans
 [`../architecture/ci-architecture.md`](../architecture/ci-architecture.md) §9.2,

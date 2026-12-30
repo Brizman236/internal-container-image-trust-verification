@@ -10,12 +10,19 @@ Il repose sur les décisions validées `ARCH-PRV-01`, `ARCH-PRV-02`,
 `ARCH-PRV-03`, `ARCH-SBOM-01`, `ARCH-SBOM-02`, `ARCH-VULN-01` et `ARCH-VULN-02`,
 et distingue la politique de provenance `ARCH-PRV-04`, encore **proposée**.
 
-> **Statut.** Un workflow unique (`.github/workflows/ci.yml`) est présent depuis
-> le 22 décembre 2026, mais il n'est **pas validé** et aucun run réussi n'est
-> consigné. Il contient des étapes Cosign et `actions/attest@v4` dont les
-> paramètres effectifs (keyless, types de prédicats, valeurs par défaut,
-> épinglage) ne sont pas validés. Les éléments observés localement restent des
-> expériences pédagogiques.
+> **Statut.** Un **vérificateur local autonome** (`security/verifier/`, décrit
+> dans [`verifier.md`](verifier.md)) est implémenté et testé (50 tests mockés).
+> Il vérifie la signature Cosign de l'image, l'identité de certificat et
+> l'émetteur OIDC séparément, authentifie les attestations publiées avec
+> `cosign verify-blob-attestation` (identité, émetteur, type et digest de la
+> politique) puis contrôle leurs sujets et, pour la provenance, les champs SLSA
+> v1 et le commit GitHub. Il n'est intégré ni au workflow ni à une CD et
+> n'applique ni la sévérité ni la fraîcheur de la base. Un workflow unique
+> (`.github/workflows/ci.yml`) est présent depuis le 22 décembre 2026, mais il
+> n'est **pas validé** et aucun run réussi n'est consigné. Il contient des étapes
+> Cosign et `actions/attest@v4` dont les paramètres effectifs (keyless, types de
+> prédicats, valeurs par défaut, épinglage) ne sont pas validés. Les éléments
+> observés localement restent des expériences pédagogiques.
 
 ## 2. Qui signe quoi, et avec quel mécanisme ?
 
@@ -31,8 +38,12 @@ et distingue la politique de provenance `ARCH-PRV-04`, encore **proposée**.
 - **Cosign** et **GitHub Artifact Attestations** sont deux mécanismes distincts.
   Ils ne sont pas interchangeables.
 - GitHub Artifact Attestations **possède son propre mécanisme de signature et de
-  vérification** pour la provenance ; il ne faut pas dire que Cosign produit ou
-  vérifie cette provenance.
+  vérification** pour la provenance ; il ne faut pas dire que Cosign produit la
+  provenance. Le vérificateur local autonome authentifie toutefois le bundle
+  Sigstore récupéré avec `cosign verify-blob-attestation` (identité, émetteur,
+  type et digest de la politique), puis valide les champs SLSA v1 : ce chemin
+  local est distinct du mécanisme cible de la future CD et ne fait pas de Cosign
+  le producteur de la provenance.
 - Cosign est utilisé **indépendamment** pour les éléments qui lui sont confiés :
   l'image, le SBOM et l'attestation de vulnérabilités.
 
@@ -106,13 +117,20 @@ même si elle contient des champs crédibles.
   propre à GitHub Artifact Attestations pour contrôler l'authenticité et
   l'identité du workflow ; il vérifie ensuite le sujet (digest), le type SLSA
   Provenance v1 et les champs selon la politique.
+- **Vérification locale actuelle** : le vérificateur autonome récupère le bundle
+  publié, l'authentifie avec `cosign verify-blob-attestation` en utilisant
+  l'identité de certificat, l'émetteur OIDC, le type
+  `https://slsa.dev/provenance/v1` et le digest de la politique, puis contrôle
+  les sujets, les champs SLSA v1 configurés et le `head_sha` du run GitHub via
+  l'API. Ce chemin local diffère du mécanisme cible de la future CD et ne
+  restreint pas `event_name`.
 
 **État observé du workflow actuel (non validé).** Le workflow contient une étape
 `actions/attest@v4` avec `subject-name`, `subject-digest`,
 `push-to-registry: true` et `create-storage-record: false`, sans
 `predicate-type` explicite. L'action n'est pas épinglée par commit SHA. Aucun
-run réussi ni vérification de provenance n'est consigné ; ces mécanismes ne
-sont donc pas validés comme opérationnels.
+run réussi ni vérification de provenance par le workflow n'est consigné ; ces
+mécanismes ne sont donc pas validés comme opérationnels.
 
 ### 4.4 Politique stricte proposée (`ARCH-PRV-04`)
 
@@ -186,7 +204,10 @@ sur `sbom.cdx.json` et `cosign attest --yes --type vuln` sur
 fournie ; ces commandes s'en remettent aux valeurs par défaut de l'outil et de
 l'action `sigstore/cosign-installer@v4.1.4`, qui n'est pas épinglée par SHA.
 Aucun run réussi, aucune vérification cryptographique d'une signature produite
-et aucune validation du mode keyless ne sont consignés.
+dans le workflow et aucune validation du mode keyless ne sont consignés. Le
+vérificateur local autonome, hors workflow, contrôle en revanche la signature,
+l'identité de certificat et l'émetteur OIDC keyless à partir de la politique
+(`cosign verify`, puis `cosign verify-blob-attestation` pour chaque attestation).
 
 ### 5.3 Points ouverts liés à Sigstore et à la confidentialité
 
@@ -236,6 +257,17 @@ flowchart TD
 | **SBOM** | Les mêmes contrôles de signature/identité/digest, **sans** interprétation des composants ni nouvelle analyse de vulnérabilités (`ARCH-SBOM-02`). |
 | **Provenance** | Mécanisme GitHub Artifact Attestations, type SLSA Provenance v1, politique `ARCH-PRV-04` (proposée). |
 | **Vulnérabilités** | Type d'attestation, métadonnées de scan, fraîcheur du rapport (≤ 24 h) et de la base, politique de sévérité (`ARCH-VULN-02`). |
+
+> **État d'application (2026-12-30).** Le vérificateur local autonome
+> (`security/verifier/`) implémente la validité cryptographique, l'identité et
+> l'émetteur, le type, le digest, les sujets, la provenance (bundle authentifié
+> par `cosign verify-blob-attestation`, champs SLSA v1 et `head_sha` GitHub) et
+> la fraîcheur du scan de vulnérabilités (24 h sur
+> `scanStartedOn`/`scanFinishedOn`). Il **n'applique pas** la politique de
+> sévérité, la fraîcheur de la base de vulnérabilités ni une vérification via le
+> mécanisme propre de GitHub Artifact Attestations (il utilise Cosign sur le
+> bundle), et il n'est intégré ni au workflow ni à la CD. Les scripts
+> expérimentaux restent des contrôles structurels partiels.
 
 ### 6.2 Ce que « valide » ne signifie pas
 

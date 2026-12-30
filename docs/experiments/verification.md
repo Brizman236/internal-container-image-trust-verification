@@ -16,6 +16,15 @@ Cette fiche documente :
 > Cosign produite et le format direct visé n'est pas résolu. Un workflow GitHub
 > Actions existe séparément (`.github/workflows/ci.yml`, non validé) ; les scripts
 > ne lui sont pas intégrés.
+>
+> **Distinction importante.** Un **vérificateur local autonome** distinct
+> (`security/verifier/`, 50 tests mockés, politique
+> `security/config/trust/trust-policy.yaml`) existe désormais hors CI/CD : il
+> authentifie cryptographiquement les preuves publiées, applique la politique
+> locale et produit des rapports atomiques. Il ne modifie ni le statut
+> historique de cette expérience ni celui des scripts ; il n'est intégré ni au
+> workflow ni à une CD, et n'applique ni la sévérité ni la fraîcheur de la base.
+> Voir [`../security/verifier.md`](../security/verifier.md).
 
 ## 2. Expérimentation Cosign : enveloppe DSSE et récupération du prédicat
 
@@ -188,6 +197,11 @@ pas une vérification cryptographique complète ni un test de pipeline.
 
 ## 4. Chaîne de vérification : ce qui est fait et ce qui manque
 
+Le tableau et le schéma ci-dessous portent sur l'**expérience et ses scripts**,
+comparés à la cible. Le vérificateur local autonome, distinct, couvre déjà une
+partie des contrôles sur les preuves publiées (indiqué dans le tableau) sans
+être intégré à cette expérience ni constituer la CD.
+
 ```mermaid
 flowchart TD
   AT["Attestation DSSE récupérée"] --> SIG["Vérification cryptographique<br/>par Cosign / clé ou identité"]
@@ -203,14 +217,14 @@ flowchart TD
 
 | Contrôle | Où / comment | État |
 |---|---|---|
-| Validité cryptographique | Cosign et clé/identité de confiance | Réalisé dans l'expérience locale ; non intégré dans un script automatique. |
-| Identité autorisée | Politique de confiance / future CD | Non implémenté. |
-| Digest exact | `verify-vulnerability-subject.sh` + scripts | Contrôle structurel partiel réalisé. |
-| Type de prédicat | `verify-vulnerability-predicate.sh` | Contrôle structurel réalisé sur le type expérimental. |
+| Validité cryptographique | Cosign et clé/identité de confiance ; vérificateur local autonome | Réalisé dans l'expérience locale ; non intégré dans un script automatique. Implémenté dans le vérificateur local (`cosign verify`, `cosign verify-blob-attestation`) hors CI/CD. |
+| Identité autorisée | Politique de confiance / vérificateur local / future CD | Implémenté dans le vérificateur local (identité de certificat et émetteur OIDC de la politique) ; CD non implémentée. |
+| Digest exact | `verify-vulnerability-subject.sh` + scripts ; vérificateur local | Contrôle structurel partiel réalisé par les scripts ; contrôle strict (tous les sujets = dépôt et digest exacts) implémenté dans le vérificateur local. |
+| Type de prédicat | `verify-vulnerability-predicate.sh` ; vérificateur local | Contrôle structurel réalisé sur le type expérimental par le script ; le vérificateur local attend les types de la politique (`cyclonedx`, `vuln`, provenance SLSA). |
 | Cohérence du total | `verify-vulnerability-predicate.sh` | Contrôle structurel réalisé. |
-| Métadonnées et fraîcheur | Future vérification | **Non implémenté** ; métadonnées seulement assemblées par le prédicat. |
-| Politique de sévérité | Aucun outil automatique | **Non implémenté** ; constat historique : 62 `HIGH` impliqueraient un refus. |
-| Décision d'acceptation/refus | Future CD | **Non implémentée** ; le Lab s'arrête à la décision. |
+| Métadonnées et fraîcheur | Future vérification ; vérificateur local | **Fraîcheur du scan implémentée** dans le vérificateur local (24 h depuis `scanStartedOn`/`scanFinishedOn` authentifiés) ; **fraîcheur de la base non implémentée** ; métadonnées seulement assemblées par le prédicat expérimental. |
+| Politique de sévérité | Aucun outil automatique | **Non implémentée** dans les scripts, le workflow ni le vérificateur local ; constat historique : 62 `HIGH` impliqueraient un refus. |
+| Décision d'acceptation/refus | Future CD ; vérificateur local | Décision locale `ACCEPT`/`REJECT` produite par le vérificateur autonome hors CI/CD ; décision de la CD **non implémentée**. |
 
 ## 5. Limites et points à trancher
 
@@ -227,3 +241,22 @@ flowchart TD
   validé) ni à une future CD. Le workflow contient ses propres étapes Cosign et
   `actions/attest@v4`, sans vérification cryptographique ni application de la
   politique.
+
+## 6. Vérificateur local autonome distinct
+
+Le vérificateur local `security/verifier/` est un outil **distinct** de cette
+expérience et des scripts :
+
+- **Portée** : vérifie les preuves déjà publiées d'une image épinglée par digest
+  `sha256`, applique `security/config/trust/trust-policy.yaml` et écrit un
+  rapport JSON atomique sous `security/reports/verification/` ;
+- **Contrôles** : signature d'image Cosign (certificat, transparence), identité
+  et émetteur OIDC séparés, attestations SBOM/vulnérabilités/provenance
+  authentifiées par `cosign verify-blob-attestation` avec sujets exacts,
+  provenance SLSA v1 et `head_sha` GitHub, fraîcheur du scan (24 h) ;
+- **Limites** : n'applique ni la politique de sévérité ni la fraîcheur de la
+  base ; n'est intégré ni au workflow ni à une CD ; ses 50 tests sont mockés ;
+- **Documentation** : [`../security/verifier.md`](../security/verifier.md).
+
+Les scripts de `security/scripts/` restent des contrôles structurels
+expérimentaux et ne sont pas remplacés par ce vérificateur.

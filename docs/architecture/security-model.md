@@ -8,10 +8,16 @@ les menaces considérées et les limites du mécanisme.
 
 > **Statut.** Le modèle décrit la **cible architecturale**. Un workflow GitHub
 > Actions unique (`.github/workflows/ci.yml`) est présent depuis le 22 décembre
-> 2026, mais il n'est pas validé et aucun run réussi n'est consigné. Aucun
-> vérificateur indépendant n'est implémenté. Les décisions validées, proposées,
-> à confirmer et suspendues sont rappelées avec leur statut exact ; les étapes
-> présentes dans le workflow ne valent pas validation de leurs choix.
+> 2026, mais il n'est pas validé et aucun run réussi n'est consigné. Un
+> **vérificateur local autonome** (`security/verifier/`, politique
+> `security/config/trust/trust-policy.yaml`, 50 tests mockés) est implémenté hors
+> CI/CD : il vérifie les preuves publiées, produit des rapports atomiques et
+> couvre signature, identité/émetteur, SBOM, provenance, digest, fraîcheur du
+> scan et commit GitHub. Il n'applique ni la politique de sévérité ni la
+> fraîcheur de la base, n'est intégré ni au workflow ni à une CD, et ne remplace
+> pas le vérificateur futur de la CD suspendue. Les décisions validées,
+> proposées, à confirmer et suspendues sont rappelées avec leur statut exact ;
+> les étapes présentes dans le workflow ne valent pas validation de leurs choix.
 
 ## 2. Actifs protégés
 
@@ -41,7 +47,8 @@ les menaces considérées et les limites du mécanisme.
 | **Trivy** | Scanne l'image en CI. | Fournit une photographie des vulnérabilités connues à un instant donné. |
 | **Cosign** | Signe l'image, le SBOM et l'attestation de vulnérabilités. | Fournit l'authenticité cryptographique, pas la décision de conformité. |
 | **Registre OCI** | Stocke et distribue images et preuves. | Stockage non fiable par défaut : l'intégrité est vérifiée cryptographiquement. |
-| **Vérificateur futur (CD)** | Récupère, vérifie et applique la politique. | Futur contrôleur indépendant ; non implémenté. |
+| **Vérificateur local autonome** | Récupère les preuves publiées, applique la politique locale et écrit un rapport JSON. | Implémenté et testé localement (50 tests mockés) ; hors CI/CD ; n'applique ni la sévérité ni la fraîcheur de la base. |
+| **Vérificateur futur (CD)** | Récupère, vérifie et applique la politique. | Futur contrôleur indépendant ; non implémenté, mécanisme suspendu. |
 
 ## 4. Frontières de confiance
 
@@ -60,8 +67,9 @@ flowchart LR
     ATTEST["GitHub Artifact Attestations"]
   end
 
-  subgraph V["Zone de vérification future"]
-    CD["Vérificateur indépendant<br/>CD suspendue"]
+  subgraph V["Zone de vérification indépendante"]
+    LOCAL["Vérificateur local autonome<br/>hors CI/CD — implémenté"]
+    CD["Vérificateur futur<br/>CD suspendue"]
     POL["Politique de confiance"]
   end
 
@@ -73,13 +81,17 @@ flowchart LR
   TOOLS --> REG
   ATTEST --> REG
   SIGN --> REG
-  REG -->|"récupération par digest"| CD
-  POL --> CD
+  REG -->|"récupération par digest"| LOCAL
+  REG -.->|"récupération par digest"| CD
+  POL --> LOCAL
+  POL -.-> CD
 ```
 
 La séparation CI/CD est **logique** (`ARCH-PRV-03`). Elle ne protège pas à elle
 seule contre une compromission de la plateforme CI ou du registre : elle impose
-que le vérificateur ne se contente pas de croire le producteur. Les frontières
+que le vérificateur ne se contente pas de croire le producteur. Le vérificateur
+local autonome exerce déjà cette séparation hors CI/CD sur les preuves publiées,
+mais il ne remplace pas le mécanisme de livraison futur. Les frontières
 techniques réelles (comptes, permissions, réseaux, isolation des jobs) restent à
 concevoir et à durcir lors de l'implémentation.
 
@@ -87,14 +99,14 @@ concevoir et à durcir lors de l'implémentation.
 
 | Propriété | Définition dans le Lab | Mécanisme attendu | Statut |
 |---|---|---|---|
-| **Intégrité de l'image** | L'image vérifiée est exactement celle qui a été construite et signée. | Digest + signature Cosign. | Décidé ; étape `cosign sign` présente dans le workflow non validé ; vérification non implémentée. |
-| **Authenticité de l'image** | La signature provient d'une identité autorisée. | Cosign + identité OIDC GitHub en cible. | Décidé ; étapes Cosign présentes sans clé explicite ; fonctionnement keyless non validé. |
-| **Intégrité et authenticité du SBOM** | Le SBOM provient d'un signataire autorisé et vise le bon digest. | Syft + signature Cosign + contrôle d'identité/digest. | Décidé (`ARCH-SBOM-01/02`) ; étape Syft et attestation Cosign présentes dans le workflow non validé ; vérification non implémentée. |
-| **Authenticité de la provenance** | La provenance est produite par le processus autorisé et rattachée au bon commit/digest. | GitHub Artifact Attestations + politique `ARCH-PRV-04`. | `ARCH-PRV-01` validée ; étape `actions/attest@v4` présente sans `predicate-type` explicite ; politique proposée ; non validé. |
-| **Fraîcheur de l'évaluation des vulnérabilités** | Le rapport et la base ne sont pas périmés au moment de la vérification. | Dates de scan, métadonnées de base, règle des 24 h, refus des incohérences. | Décidé (`ARCH-VULN-02`) ; collecte et contrôle non implémentés dans le workflow. |
-| **Conformité à la politique** | L'image ne présente pas de vulnérabilité bloquante et toutes les preuves requises sont valides. | Politique de sévérité + refus des preuves manquantes/invalides/périmées. | Décidé ; aucun moteur automatique ni gate dans le workflow (Trivy non bloquant). |
-| **Confidentialité des secrets** | Aucune clé privée, aucun secret ni rapport sensible n'est versionné ou exposé. | `.gitignore`, clés hors dépôt, artefacts ignorés, hygiène CI. | Règles présentes dans le dépôt ; workflow sans clé explicite mais actions non épinglées par SHA et permissions globales à durcir. |
-| **Traçabilité** | Les preuves et décisions sont rattachées à l'image et au commit. | Digest, provenance, journaux et conservation. | Partiellement décidé ; workflow non validé, aucun run consigné ; conservation/audit à préciser. |
+| **Intégrité de l'image** | L'image vérifiée est exactement celle qui a été construite et signée. | Digest + signature Cosign. | Décidé ; étape `cosign sign` présente dans le workflow non validé ; contrôle implémenté dans le vérificateur local autonome (hors CI/CD). |
+| **Authenticité de l'image** | La signature provient d'une identité autorisée. | Cosign + identité OIDC GitHub en cible. | Décidé ; étapes Cosign présentes sans clé explicite ; le vérificateur local contrôle signature, identité de certificat et émetteur keyless ; fonctionnement keyless du workflow non validé. |
+| **Intégrité et authenticité du SBOM** | Le SBOM provient d'un signataire autorisé et vise le bon digest. | Syft + signature Cosign + contrôle d'identité/digest. | Décidé (`ARCH-SBOM-01/02`) ; génération et attestation dans le workflow non validé ; le vérificateur local authentifie l'attestation SBOM et ses sujets sans interpréter les composants. |
+| **Authenticité de la provenance** | La provenance est produite par le processus autorisé et rattachée au bon commit/digest. | GitHub Artifact Attestations + politique `ARCH-PRV-04`. | `ARCH-PRV-01` validée ; étape `actions/attest@v4` présente sans `predicate-type` explicite ; le vérificateur local authentifie le bundle par Cosign et contrôle les champs SLSA v1 et le commit GitHub (`ARCH-PRV-04` reste proposée) ; workflow non validé. |
+| **Fraîcheur de l'évaluation des vulnérabilités** | Le rapport et la base ne sont pas périmés au moment de la vérification. | Dates de scan, métadonnées de base, règle des 24 h, refus des incohérences. | Décidé (`ARCH-VULN-02`) ; le vérificateur local applique la fraîcheur du scan (24 h depuis `scanStartedOn`/`scanFinishedOn` authentifiés) ; fraîcheur de la base non implémentée ; workflow sans collecte ni contrôle. |
+| **Conformité à la politique** | L'image ne présente pas de vulnérabilité bloquante et toutes les preuves requises sont valides. | Politique de sévérité + refus des preuves manquantes/invalides/périmées. | Décidé ; le vérificateur local rejette si un contrôle échoue mais n'applique pas la sévérité `CRITICAL`/`HIGH` ; workflow sans gate (`exit-code: '0'`). |
+| **Confidentialité des secrets** | Aucune clé privée, aucun secret ni rapport sensible n'est versionné ou exposé. | `.gitignore`, clés hors dépôt, artefacts ignorés, hygiène CI. | Règles présentes dans le dépôt ; le vérificateur local n'écrit aucun jeton dans ses rapports et expurge ses diagnostics ; workflow sans clé explicite mais actions non épinglées par SHA et permissions globales à durcir. |
+| **Traçabilité** | Les preuves et décisions sont rattachées à l'image et au commit. | Digest, provenance, journaux et conservation. | Partiellement décidé ; le vérificateur local horodate ses rapports, y inscrit la politique et son empreinte SHA-256 et trace attestations/contrôles ; workflow non validé, aucun run consigné ; conservation/audit à préciser. |
 
 ## 6. Les quatre vérifications à ne pas confondre
 
@@ -154,53 +166,60 @@ implémentées.
 
 | Menace | Scénario | Contrôle attendu | État |
 |---|---|---|---|
-| **Substitution par tag mutable** | Un tag est déplacé vers une autre image après la publication. | Toujours référencer et vérifier l'image par son digest exact ; ne jamais décider sur un tag. | Principe décidé ; le workflow non validé pousse `latest` et `sha-<commit>` avant les preuves ; vérificateur non implémenté. |
-| **Altération de l'image** | Le contenu de l'image est modifié après signature. | Le digest change ; la signature ne correspond plus ; refus. | Mécanisme cible décidé ; vérification non implémentée. |
-| **Preuve pour une autre image** | Une attestation valide pour l'image A est présentée avec l'image B. | Contrôle du sujet/digest exact dans chaque preuve ; refus sinon. | Décidé ; partiellement testé par scripts structurels seulement. |
-| **Signataire non autorisé** | Un autre dépôt, workflow ou utilisateur signe une preuve valide. | Vérification stricte de l'identité du signataire et de l'émetteur OIDC ; politique d'autorisation. | Cible keyless décidée ; noms d'identités et politique de provenance proposée à formaliser ; workflow non validé. |
-| **Usurpation par `builder-id` déclaratif** | Une provenance affirme un builder autorisé sans avoir été produite par lui. | Ne pas faire confiance au champ déclaré ; vérifier l'authenticité GitHub Artifact Attestations et l'identité du workflow. | Propriété comprise ; étape `actions/attest@v4` présente mais non validée. |
-| **Provenance hors périmètre** | Provenance authentique mais issue d'une autre branche, d'un autre commit ou d'un autre workflow. | Politique `ARCH-PRV-04` : dépôt, workflow, branche `main`, commit, type SLSA v1, digest, cohérence. | **PROPOSÉE**, non validée et non appliquée. |
-| **Attestation de vulnérabilités périmée** | Un ancien rapport sans vulnérabilités est réutilisé après la découverte de nouvelles vulnérabilités. | Règle des 24 h au moment de la vérification ; contrôle de la date du scan, de la base et de la cohérence ; refus. | Décidé (`ARCH-VULN-02`) ; collecte et contrôle non implémentés. |
-| **Base de vulnérabilités périmée ou incohérente** | Le scan s'appuie sur une base ancienne ou des métadonnées incohérentes. | Contrôle des dates de base (`updatedAt`, `downloadedAt`, `nextUpdate`), refus des valeurs absentes/invalides/incohérentes. | Décidé ; aucune collecte explicite dans le workflow ; critères opératoires à implémenter. |
-| **Vulnérabilités bloquantes non refusées** | Un rapport contient `CRITICAL` ou `HIGH` mais la chaîne publie sans refus. | Application de la politique de sévérité avant acceptation ou publication, avec preuve de refus. | Politique décidée ; workflow actuel non bloquant (aucun `exit-code` ni gate) ; point à arbitrer. |
+| **Substitution par tag mutable** | Un tag est déplacé vers une autre image après la publication. | Toujours référencer et vérifier l'image par son digest exact ; ne jamais décider sur un tag. | Principe décidé ; le vérificateur local exige une référence par digest `sha256` et refuse un tag seul ; le workflow non validé pousse `latest` et `sha-<commit>` avant les preuves. |
+| **Altération de l'image** | Le contenu de l'image est modifié après signature. | Le digest change ; la signature ne correspond plus ; refus. | Mécanisme cible décidé ; le vérificateur local contrôle signature, certificat, transparence et digest exact ; le workflow ne vérifie pas. |
+| **Preuve pour une autre image** | Une attestation valide pour l'image A est présentée avec l'image B. | Contrôle du sujet/digest exact dans chaque preuve ; refus sinon. | Décidé ; le vérificateur local exige que tous les sujets portent le dépôt et le digest exacts ; les scripts structurels restent partiels. |
+| **Signataire non autorisé** | Un autre dépôt, workflow ou utilisateur signe une preuve valide. | Vérification stricte de l'identité du signataire et de l'émetteur OIDC ; politique d'autorisation. | Cible keyless décidée ; la politique locale configure identité et émetteur et le vérificateur les contrôle séparément ; les identités cibles restent à valider (`ARCH-PRV-04` proposée) ; workflow non validé. |
+| **Usurpation par `builder-id` déclaratif** | Une provenance affirme un builder autorisé sans avoir été produite par lui. | Ne pas faire confiance au champ déclaré ; vérifier l'authenticité GitHub Artifact Attestations et l'identité du workflow. | Propriété comprise ; le vérificateur local authentifie le bundle avant de lire les champs (comparaison du `builder.id` configuré) ; étape `actions/attest@v4` du workflow présente mais non validée. |
+| **Provenance hors périmètre** | Provenance authentique mais issue d'une autre branche, d'un autre commit ou d'un autre workflow. | Politique `ARCH-PRV-04` : dépôt, workflow, branche `main`, commit, type SLSA v1, digest, cohérence. | **PROPOSÉE**, non validée ; le vérificateur local applique les champs configurés (buildType, workflow ref/repository/path, `builder.id`, invocation de run, commit comparé au `head_sha` GitHub) sans restreindre `event_name` ; workflow non vérifiant. |
+| **Attestation de vulnérabilités périmée** | Un ancien rapport sans vulnérabilités est réutilisé après la découverte de nouvelles vulnérabilités. | Règle des 24 h au moment de la vérification ; contrôle de la date du scan, de la base et de la cohérence ; refus. | Décidé (`ARCH-VULN-02`) ; le vérificateur local applique 24 h depuis `scanStartedOn`/`scanFinishedOn` authentifiés (strictement <, dates invalides/absentes/futures rejetées) ; la base n'est pas contrôlée ; workflow sans collecte ni contrôle. |
+| **Base de vulnérabilités périmée ou incohérente** | Le scan s'appuie sur une base ancienne ou des métadonnées incohérentes. | Contrôle des dates de base (`updatedAt`, `downloadedAt`, `nextUpdate`), refus des valeurs absentes/invalides/incohérentes. | Décidé ; **non implémenté** dans le vérificateur local ni dans le workflow (métadonnées non lues/collectées) ; critères opératoires à implémenter. |
+| **Vulnérabilités bloquantes non refusées** | Un rapport contient `CRITICAL` ou `HIGH` mais la chaîne publie sans refus. | Application de la politique de sévérité avant acceptation ou publication, avec preuve de refus. | Politique décidée ; ni le workflow (Trivy `format: 'cosign-vuln'`, `exit-code: '0'`) ni le vérificateur local (fraîcheur seulement) ne l'appliquent ; point à arbitrer et implémenter. |
 | **Échec partiel ou publication avant preuves** | Une image est poussée puis la signature, l'attestation ou la provenance échoue. | Publier des preuves complètes ou empêcher la publication ; définir l'atomicité et le nettoyage. | Non traité dans le workflow actuel (push avant preuves, pas de rollback ni de concurrence). |
-| **Déclenchement hors branche ou non maîtrisé** | Le workflow est lancé manuellement sur une autre référence que `main`. | Restreindre le déclencheur et la référence autorisée. | Non traité : `workflow_dispatch` seul, sans garde de branche. |
-| **Action tierce compromise ou version flottante** | Une action référencée par tag mobile change de code ou est compromise. | Épingler les actions par commit SHA, revoir les mises à jour et limiter les permissions. | Non appliqué dans le workflow actuel (tags mobiles, `version: latest`, permissions globales). |
+| **Déclenchement hors branche ou non maîtrisé** | Le workflow est lancé manuellement sur une autre référence que `main`. | Restreindre le déclencheur et la référence autorisée. | Non traité : le workflow déclenche sur `workflow_dispatch` **et** `push` sur `main` (commentaire contradictoire), sans garde de branche pour le déclenchement manuel. |
+| **Action tierce compromise ou version flottante** | Une action référencée par tag mobile change de code ou est compromise. | Épingler les actions par commit SHA, revoir les mises à jour et limiter les permissions. | Non appliqué dans le workflow actuel (tags mobiles, options Trivy non fixées suivant les défauts de l'action, permissions globales). |
 | **Faux sentiment de sécurité** | Un rapport sans vulnérabilités `HIGH`/`CRITICAL` est interprété comme une garantie absolue. | Documenter la limite : résultat lié aux connaissances et à la base au moment du scan ; signaler `UNKNOWN` et analyse. | Limite documentée ; pas de garantie absolue. |
-| **SBOM falsifié ou non rattaché** | Un SBOM est modifié, remplacé ou provient d'une autre image. | Signature Cosign, identité autorisée, digest exact. | Décidé (`ARCH-SBOM-02`) ; vérification non implémentée. |
-| **Fuite de secrets ou de clé privée** | Une clé privée, un `.env` ou un secret est commité. | `.gitignore`, clés hors dépôt, cible keyless sans clé privée de longue durée, revue et contrôles CI. | Règles dépôt présentes ; workflow sans clé explicite ; hygiène CI et épinglage à maintenir. |
+| **SBOM falsifié ou non rattaché** | Un SBOM est modifié, remplacé ou provient d'une autre image. | Signature Cosign, identité autorisée, digest exact. | Décidé (`ARCH-SBOM-02`) ; le vérificateur local authentifie l'attestation SBOM, son type et ses sujets exacts sans interpréter les composants ; le workflow ne vérifie pas. |
+| **Fuite de secrets ou de clé privée** | Une clé privée, un `.env` ou un secret est commité. | `.gitignore`, clés hors dépôt, cible keyless sans clé privée de longue durée, revue et contrôles CI. | Règles dépôt présentes ; le vérificateur local n'écrit aucun jeton et expurge ses diagnostics ; workflow sans clé explicite ; hygiène CI et épinglage à maintenir. |
 | **Compromission de la chaîne CI** | Un workflow ou une action tierce compromise signe des preuves malveillantes. | Moindre privilège, protection de `main`, revue des workflows, épinglage des actions, séparation des permissions, OIDC restreint. | Mesures de durcissement **à définir** ; non décidées ici. |
-| **Compromission ou indisponibilité du registre** | Images/preuves altérées ou indisponibles. | Vérification cryptographique indépendante ; le registre n'est pas une autorité de confiance ; disponibilité à prévoir. | Principe décidé ; GHCR à confirmer, résilience non conçue. |
-| **Rejeu d'une décision ou d'une preuve** | Une décision ancienne est réutilisée pour une image modifiée. | Toujours rattacher la décision au digest exact ; contrôle de fraîcheur ; ne pas utiliser de décision générique. | Modèle défini ; mécanisme futur à implémenter. |
+| **Compromission ou indisponibilité du registre** | Images/preuves altérées ou indisponibles. | Vérification cryptographique indépendante ; le registre n'est pas une autorité de confiance ; disponibilité à prévoir. | Principe décidé ; vérificateur local disponible hors CI/CD ; GHCR à confirmer, résilience non conçue. |
+| **Rejeu d'une décision ou d'une preuve** | Une décision ancienne est réutilisée pour une image modifiée. | Toujours rattacher la décision au digest exact ; contrôle de fraîcheur ; ne pas utiliser de décision générique. | Modèle défini ; le rapport local est horodaté et rattaché au digest et à la politique, mais aucun magasin de décisions ni contrôle continu n'existe ; mécanisme futur à implémenter. |
 
 ### 7.1 État observé du workflow actuel (non validé)
 
-Le fichier `.github/workflows/ci.yml` (commits `239e434` à `b4e6022` du
-22 décembre 2026) ne constitue pas une validation du modèle de sécurité :
+Le fichier `.github/workflows/ci.yml` (commits `239e434` à `23bd405` du
+22 au 28 décembre 2026) ne constitue pas une validation du modèle de sécurité :
 
-- il se déclenche uniquement par `workflow_dispatch`, sans garde imposant
-  `main` ; le déclenchement `push` sur `main` est commenté ;
+- il se déclenche sur `workflow_dispatch` **et** `push` sur `main` (lignes
+  17-21), alors que son commentaire affirme encore que le push est désactivé ;
+  aucune garde n'impose `main` à un lancement manuel ;
 - il accorde des permissions globales (`packages: write`, `id-token: write`,
   `attestations: write`, `artifact-metadata: write`) à toutes les instances de
   la matrice et n'épingle aucune action par SHA ;
 - il construit, génère le SBOM et analyse avec Trivy le tag local
   `sha-<commit>` avant le push et la résolution du digest ;
-- Trivy produit un JSON non bloquant, sans `exit-code`, sans collecte explicite
-  des métadonnées de base et sans application de la politique de sévérité ;
+- Trivy produit un rapport `format: 'cosign-vuln'` avec `exit-code: '0'`
+  (explicitement non bloquant) ; `scan-type`, `ignore-unfixed`, `vuln-type`,
+  `severity` et `version` ne sont pas fixés et suivent les défauts de l'action ;
+  aucune métadonnée de base n'est collectée explicitement et la politique de
+  sévérité n'est pas appliquée ;
 - les tags `latest` et `sha-<commit>` sont poussés avant la signature, les
   attestations et la provenance ; aucun rollback ni atomicité n'est défini ;
 - les étapes Cosign et `actions/attest@v4` existent, mais aucun run réussi ni
-  vérification de signature, de provenance ou de politique n'est consigné.
+  vérification de signature, de provenance ou de politique par le workflow n'est
+  consigné. Le vérificateur local autonome, lui, est hors workflow et hors CI/CD.
 
 Ces constats appellent les arbitrages listés dans
 [`../pipelines/github-actions.md`](../pipelines/github-actions.md) §5 et
 [`ci-architecture.md`](ci-architecture.md) §9.2. Ils ne modifient pas les
 statuts des décisions.
 
-## 8. Modèle de vérification futur
+## 8. Modèle de vérification
 
 Le schéma ci-dessous synthétise la vérification indépendante attendue. Il
-s'applique à la future CD, aujourd'hui suspendue et non implémentée.
+s'applique à la future CD, aujourd'hui suspendue et non implémentée. Le
+vérificateur local autonome en couvre une partie hors CI/CD (voir le statut
+ci-dessous).
 
 ```mermaid
 flowchart TD
@@ -228,8 +247,16 @@ flowchart TD
   POLOK -->|"Oui"| ACC["ACCEPTÉE<br/>arrêt à la décision"]
 ```
 
-> **Statut.** Aucun de ces contrôles automatisés n'est implémenté par un
-> vérificateur indépendant. Les scripts expérimentaux de
+> **Statut.** Le **vérificateur local autonome** (`security/verifier/`,
+> [`../security/verifier.md`](../security/verifier.md)) implémente hors CI/CD une
+> partie de ce modèle : signature Cosign et identité/émetteur séparés, sujets
+> exacts dépôt/digest, SBOM et attestation de vulnérabilités authentifiés et
+> typés, provenance authentifiée par `cosign verify-blob-attestation` avec
+> champs SLSA v1 et comparaison au `head_sha` GitHub, fraîcheur du scan (24 h sur
+> `scanStartedOn`/`scanFinishedOn`). Il **n'implémente pas** la fraîcheur de la
+> base ni la politique de sévérité, et il ne constitue pas la CD. Le mécanisme
+> de livraison futur reste suspendu et non implémenté ; aucun workflow CD
+> n'existe. Les scripts expérimentaux de
 > [`../experiments/verification.md`](../experiments/verification.md) ne réalisent
 > que des contrôles structurels ciblés et ne vérifient pas la signature
 > cryptographique. Le workflow actuel ne comporte pas ces contrôles de
@@ -253,7 +280,9 @@ flowchart TD
    Le durcissement de la CI reste à concevoir.
 5. **Les identités et la politique ne sont pas finalisées.** La politique de
    provenance stricte est proposée ; le registre cible est à confirmer ; les
-   modalités de signature keyless et de transparence ne sont pas tranchées.
+   modalités de signature keyless et de transparence ne sont pas tranchées. Le
+   vérificateur local n'applique en outre ni la politique de sévérité ni la
+   fraîcheur de la base de vulnérabilités, et n'est pas intégré à la CI/CD.
 6. **La confidentialité Sigstore reste ouverte.** L'usage de journaux de
    transparence ou de services de signature peut exposer des métadonnées (dépôt,
    workflow, digest). Les choix de configuration devront intégrer cette

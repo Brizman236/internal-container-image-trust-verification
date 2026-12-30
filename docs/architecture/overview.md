@@ -58,8 +58,12 @@ comme des prérequis ou des composants déjà intégrés.
 - Trivy pour l'analyse des vulnérabilités, **uniquement en CI**.
 - GHCR comme registre OCI proposé, sous réserve de confirmation
   (`ARCH-REG-01`).
-- Les mécanismes de vérification des images et des preuves, dont la vérification
-  indépendante future par le mécanisme de livraison (`ARCH-PRV-03`).
+- Les mécanismes de vérification des images et des preuves : un **vérificateur
+  local autonome** (`security/verifier/`, politique
+  `security/config/trust/trust-policy.yaml`) est implémenté et testé hors CI/CD
+  (50 tests mockés) pour vérifier les preuves publiées ; il n'applique ni la
+  sévérité ni la fraîcheur de la base. La vérification indépendante future par
+  le mécanisme de livraison (`ARCH-PRV-03`) reste suspendue.
 
 ### 3.2 Hors périmètre actuel
 
@@ -108,6 +112,7 @@ Chaque outil possède une responsabilité bornée :
 | **Trivy** | Analyser les vulnérabilités, en CI uniquement. | Ne signe pas et n'applique pas la politique ; pas de nouveau scan en CD dans la cible. |
 | **Cosign** | Signer l'image, le SBOM et l'attestation de vulnérabilités. | Ne décide pas de la conformité et ne remplace pas la provenance GitHub Artifact Attestations. |
 | **Registre OCI** | Stocker et distribuer images et preuves (GHCR à confirmer). | Ne garantit pas la confiance dans le contenu ni l'identité du producteur. |
+| **Vérificateur local autonome** | Vérifier les preuves publiées (signature, identité/émetteur, SBOM, provenance, digest, fraîcheur du scan, commit GitHub) et produire un rapport JSON. | Ne construit, ne scanne, ne signe ni ne déploie ; n'applique ni la sévérité ni la fraîcheur de la base ; hors CI/CD. |
 
 ### 5.3 Preuves indépendantes et défense en profondeur
 
@@ -123,8 +128,11 @@ vulnérabilités seul ne suffit pas.
 - La **CI** produit les images et leurs preuves.
 - La **CD future** récupérera et vérifiera indépendamment ces preuves avant toute
   livraison et appliquera la politique de confiance.
-- La phase actuelle s'arrête à la production CI et à la conception de cette
-  vérification ; le mécanisme CD est suspendu.
+- Un **vérificateur local autonome** exerce déjà cette vérification hors CI/CD
+  sur les preuves publiées et produit des rapports, sans être intégré au
+  workflow ni constituer la CD.
+- La phase actuelle s'arrête à la production CI et à la vérification locale ; le
+  mécanisme CD est suspendu.
 
 ### 5.5 Pas de composant propriétaire inutile
 
@@ -196,21 +204,25 @@ flowchart TB
 > décidées. Un workflow unique (`.github/workflows/ci.yml`) est présent depuis le
 > 22 décembre 2026, mais il n'est ni validé ni couvert par un run réussi
 > consigné ; il ne réalise pas encore les deux parcours ni l'ordre logique
-> représentés ici. Voir [`ci-architecture.md`](ci-architecture.md) §9 et
-> [`../pipelines/github-actions.md`](../pipelines/github-actions.md) §5.
+> représentés ici. Un vérificateur local autonome est implémenté et testé hors
+> CI/CD, sans figurer comme composant de la CI cible. Voir
+> [`ci-architecture.md`](ci-architecture.md) §9,
+> [`../pipelines/github-actions.md`](../pipelines/github-actions.md) §5 et
+> [`../security/verifier.md`](../security/verifier.md).
 
 ## 7. Composants et interactions
 
 | Composant | Problème auquel il répond | Rôle dans le Lab | Interactions principales | Limites / points ouverts |
 |---|---|---|---|---|
 | **GitHub** | Héberger et tracer le code source, les workflows et les configurations. | Source de vérité du dépôt et des révisions. | Fournit le commit, les workflows et l'identité OIDC GitHub Actions. | Un workflow unique est présent ; les noms d'organisation, de dépôt et de workflows cibles ne sont pas validés dans ce corpus. |
-| **GitHub Actions** | Exécuter les contrôles et la publication de façon reproductible. | Orchestrer la CI cible : contrôles PR, publication après fusion dans `main`. | Déclenche BuildKit, Syft, Trivy, GitHub Artifact Attestations et Cosign. | Un workflow existe (`ci.yml`, déclenchement manuel) mais n'est ni validé ni testé par un run consigné ; il ne réalise pas les deux parcours cibles. |
+| **GitHub Actions** | Exécuter les contrôles et la publication de façon reproductible. | Orchestrer la CI cible : contrôles PR, publication après fusion dans `main`. | Déclenche BuildKit, Syft, Trivy, GitHub Artifact Attestations et Cosign. | Un workflow existe (`ci.yml`, déclencheurs `workflow_dispatch` et `push` sur `main`) mais n'est ni validé ni testé par un run consigné ; il ne réalise pas les deux parcours cibles. |
 | **BuildKit** | Construire des images OCI à partir du dépôt. | Moteur de construction cible. | Produit l'image et permet d'obtenir son digest. | Étape présente dans le workflow actuel (non validée) ; ne doit pas être la source officielle du SBOM ni de la provenance dans la cible. |
 | **Syft** | Rendre explicites les composants logiciels d'une image. | Générer le SBOM CycloneDX JSON. | Analyse l'image construite ; le SBOM est signé par Cosign et rattaché au digest. | Décidé (`ARCH-SBOM-01`) ; étape `anchore/sbom-action@v0` présente dans le workflow non validé ; le mécanisme de publication/découverte reste à définir. |
 | **GitHub Artifact Attestations** | Établir une provenance authentifiée liant le workflow, le commit et l'image. | Produire la provenance SLSA Provenance v1. | Lié à l'identité OIDC du workflow GitHub Actions. | Décidé (`ARCH-PRV-01`) ; étape `actions/attest@v4` présente sans `predicate-type` explicite dans le workflow non validé ; la politique `ARCH-PRV-04` est proposée. |
-| **Trivy** | Détecter les vulnérabilités connues dans l'image. | Analyse officielle en CI et production du rapport de vulnérabilités. | Reçoit le digest exact ; le rapport/prédicat est signé par Cosign. | Étape présente dans le workflow non validé (JSON, non bloquante, sur tag local avant digest) ; métadonnées de base et politique non appliquées ; ne pas relancer en CD dans la cible. |
-| **Cosign** | Prouver l'intégrité et l'origine d'une signature sur un digest. | Signer l'image, le SBOM et l'attestation de vulnérabilités. | Cible keyless avec identité OIDC GitHub. | Étapes de signature/attestation présentes dans le workflow non validé, sans clé explicite ; ne remplace pas la provenance GitHub ; transparence, confidentialité et configuration du registre restent ouvertes. |
+| **Trivy** | Détecter les vulnérabilités connues dans l'image. | Analyse officielle en CI et production du rapport de vulnérabilités. | Reçoit le digest exact ; le rapport/prédicat est signé par Cosign. | Étape présente dans le workflow non validé (`format: 'cosign-vuln'`, `exit-code: '0'`, non bloquante, sur tag local avant digest ; autres options par défaut) ; métadonnées de base et politique non appliquées ; ne pas relancer en CD dans la cible. |
+| **Cosign** | Prouver l'intégrité et l'origine d'une signature sur un digest. | Signer l'image, le SBOM et l'attestation de vulnérabilités. | Cible keyless avec identité OIDC GitHub. | Étapes de signature/attestation présentes dans le workflow non validé, sans clé explicite ; ne remplace pas la provenance GitHub ; transparence, confidentialité et configuration du registre restent ouvertes. Le vérificateur local vérifie ces signatures/attestations hors CI/CD. |
 | **Registre OCI** | Stocker et distribuer les images et les preuves. | Héberger images et preuves associées (GHCR proposé). | Reçoit les artefacts de la CI ; la CD future récupère par digest. | Workflow poussant vers `ghcr.io/brizman236/<service>` (non validé) ; `ARCH-REG-01` à confirmer ; `localhost:5000` n'est qu'un choix local historique. |
+| **Vérificateur local autonome** | Vérifier les preuves publiées et produire une décision. | Applique `security/config/trust/trust-policy.yaml` : signature, identité/émetteur, SBOM, provenance, digest, fraîcheur du scan, commit GitHub. | Lit le registre et l'API GitHub, n'exécute pas Trivy, n'écrit ni signature ni attestation. | Implémenté et testé (50 tests mockés), hors CI/CD ; n'applique ni la sévérité ni la fraîcheur de la base ; rapports atomiques. |
 | **Vérificateur futur (CD)** | Décider si une image satisfait la politique. | Vérifier les preuves, l'identité, le digest et la fraîcheur, puis décider. | Lit le registre, n'exécute pas Trivy dans la cible. | Mécanisme suspendu et non implémenté ; la vérification indépendante est une exigence validée. |
 
 ## 8. État réel du dépôt et de l'implémentation
@@ -219,10 +231,11 @@ La documentation distingue trois niveaux qu'il ne faut pas confondre :
 
 | Niveau | Emplacements | État vérifié |
 |---|---|---|
-| **Application de démonstration** | `service_requests/`, `service_documents/`, `service_notifications/`, `shared/`, `scripts/`, `tests/`, `Dockerfile`, `compose.yaml` | Implémentée et testée localement (35 tests documentés ; contrôles `make check` et Docker Compose rapportés lors des validations antérieures). |
-| **Expérimentations locales** | `security/`, `experiments/`, `docs/experiments/` | Réalisées localement : clés Cosign, signature/vérification locale, expérience BuildKit, scan Trivy, prédicat et contrôles structurels. Ce ne sont pas des pipelines. |
-| **Pipelines CI/CD automatisés** | `.github/workflows/ci.yml`, `docs/pipelines/` | **Workflow unique présent, non validé.** Déclenchement `workflow_dispatch` seul, job unique avec matrice des trois services, étapes Buildx, Syft, Trivy, GHCR, Cosign et `actions/attest@v4`. Aucun run réussi ni preuve récupérée n'est consigné ; les parcours Pull Request et publication après fusion `main` restent cibles non implémentées. |
-| **Workflow actuel — détail** | `.github/workflows/ci.yml` | Construit localement (`linux/amd64`), génère SBOM et rapport Trivy sur le tag local `sha-<commit>`, pousse `sha-<commit>` et `latest` avant de résoudre le digest, puis signe/atteste le digest. Trivy est non bloquant ; métadonnées de base et politique non appliquées ; actions non épinglées par SHA. |
+| **Application de démonstration** | `service_requests/`, `service_documents/`, `service_notifications/`, `shared/`, `scripts/`, `tests/`, `Dockerfile`, `compose.yaml` | Implémentée et testée localement : 35 tests applicatifs, portés à 85 avec les 50 tests du vérificateur ; contrôles `make check` et Docker Compose rapportés lors des validations antérieures. |
+| **Vérificateur local autonome** | `security/verifier/`, `security/config/trust/trust-policy.yaml`, `security/reports/verification/`, `tests/security/test_verifier.py` | **Implémenté et testé** (50 tests mockés, aucun appel GHCR/GitHub/Cosign réel) : politique YAML validée strictement, 9 contrôles, rapports JSON atomiques expurgés, codes de sortie 0/1/2. Hors CI/CD ; n'applique ni la sévérité ni la fraîcheur de la base. |
+| **Expérimentations locales** | `security/scripts/`, `security/config/trust/cosign.pub`, `security/config/cosign/`, `experiments/`, `docs/experiments/` | Réalisées localement : clés Cosign, signature/vérification locale, expérience BuildKit, scan Trivy, prédicat et contrôles structurels. Ce ne sont pas des pipelines et elles restent distinctes du vérificateur local. |
+| **Pipelines CI/CD automatisés** | `.github/workflows/ci.yml`, `docs/pipelines/` | **Workflow unique présent, non validé.** Déclencheurs `workflow_dispatch` et `push` sur `main` (le commentaire du fichier affirme encore le contraire), job unique avec matrice des trois services, étapes Buildx, Syft, Trivy, GHCR, Cosign et `actions/attest@v4`. Aucun run réussi ni preuve récupérée n'est consigné ; les parcours Pull Request et publication après fusion `main` restent cibles non implémentées. |
+| **Workflow actuel — détail** | `.github/workflows/ci.yml` | Construit localement (`linux/amd64`), génère SBOM et rapport Trivy sur le tag local `sha-<commit>`, pousse `sha-<commit>` et `latest` avant de résoudre le digest, puis signe/atteste le digest. Trivy utilise `format: 'cosign-vuln'` et `exit-code: '0'` (autres options par défaut), non bloquant ; métadonnées de base et politique non appliquées ; actions non épinglées par SHA. |
 
 Autres constats de vérification :
 
@@ -231,9 +244,14 @@ Autres constats de vérification :
 - `.lab-artifacts/` est ignoré et vide.
 - Les rapports Trivy complets, prédicats complets, logs et attestations récupérées
   ne sont pas versionnés ; seuls de petits exemples non sensibles sont conservés
-  sous `experiments/`.
+  sous `experiments/` et un rapport réel du vérificateur (rejet pour scan périmé)
+  est versionné sous `security/reports/verification/`.
+- La politique `security/config/trust/trust-policy.yaml` est suivie ; son
+  empreinte SHA-256 actuelle est
+  `3475ea9a74d848423b11c98184824127f2ec37b6bb462beb13f713b3b0b7df2e` et est
+  inscrite dans chaque rapport.
 - Le workflow `.github/workflows/ci.yml` a été ajouté par les commits `239e434`
-  à `b4e6022` du 22 décembre 2026 ; il contredit les anciennes affirmations
+  à `23bd405` (22 au 28 décembre 2026) ; il contredit les anciennes affirmations
   d'absence de workflow et ses choix restent à confirmer.
 
 ## 9. Documents liés
@@ -243,6 +261,7 @@ Autres constats de vérification :
 - [Registre des décisions](decisions.md)
 - [Modèle des preuves](evidence-model.md)
 - [Organisation des workflows GitHub Actions](../pipelines/github-actions.md)
+- [Vérificateur local autonome](../security/verifier.md)
 - [Politique de vulnérabilités](../security/vulnerability-policy.md)
 - [Signatures et attestations](../security/signing-and-attestations.md)
 - [Feuille de route](../roadmap.md)

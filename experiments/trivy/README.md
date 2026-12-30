@@ -30,4 +30,8 @@ ceux de l'expérience ; les scripts de `security/scripts/` utilisent
 > **Statut.** Exemple expérimental local, pas une sortie du workflow CI et pas
 > une décision d'acceptation. L'image scannée présentait 62 vulnérabilités `HIGH`
 > (voir la fiche d'expérience) ; selon la politique validée, une telle image
-> serait refusée, mais aucun moteur de politique automatique n'est implémenté.
+> serait refusée. Aucun outil automatique — scripts, workflow ou vérificateur
+> local autonome — n'applique la politique de sévérité ; le vérificateur local
+> (`../../security/verifier/verify.py`, décrit dans
+> [`../../docs/security/verifier.md`](../../docs/security/verifier.md)) est
+> distinct de cette expérience et ne contrôle que la fraîcheur du scan.

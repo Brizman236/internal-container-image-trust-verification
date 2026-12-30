@@ -1,20 +1,25 @@
 # Architecture et décisions (Lab 1)
 
 Cet espace contient la documentation canonique de l'architecture du Lab 1,
-limitée à la phase **CI** et à la préparation de la vérification indépendante
-future.
+limitée à la phase **CI**, au **vérificateur local autonome** et à la préparation
+de la vérification indépendante future.
 
 > **Statut.** Un workflow GitHub Actions unique (`.github/workflows/ci.yml`) est
 > présent depuis le 22 décembre 2026, mais il n'est **pas validé** et aucun run
-> réussi n'est consigné. Les décisions validées décrivent la cible ; les statuts
-> `Proposée`, `À confirmer` et `Suspendue` ne sont pas des engagements
-> implémentés. Les choix d'implémentation du workflow ne modifient pas ce
-> registre.
+> réussi n'est consigné. Un **vérificateur local autonome**
+> (`security/verifier/`, politique
+> `security/config/trust/trust-policy.yaml`, 50 tests mockés) est implémenté et
+> testé hors CI/CD ; il n'applique ni la politique de sévérité ni la fraîcheur
+> de la base et ne remplace pas la CD. Les décisions validées décrivent la
+> cible ; les statuts `Proposée`, `À confirmer` et `Suspendue` ne sont pas des
+> engagements implémentés. Les choix d'implémentation du workflow et du
+> vérificateur local ne modifient pas ce registre.
 >
 > L'état factuel du workflow actuel, ses étapes et ses écarts par rapport à la
 > cible sont décrits dans [`ci-architecture.md`](ci-architecture.md) §9,
 > [`../pipelines/github-actions.md`](../pipelines/github-actions.md) §5 et
-> [`decisions.md`](decisions.md) §5.
+> [`decisions.md`](decisions.md) §5. Le vérificateur local est décrit dans
+> [`../security/verifier.md`](../security/verifier.md).
 
 ## Documents canoniques
 
@@ -51,6 +56,7 @@ documents ci-dessus ; leurs anciens chemins ne contiennent plus qu'un renvoi.
 ## Documentation liée hors de cet espace
 
 - Workflows cibles : [`../pipelines/github-actions.md`](../pipelines/github-actions.md)
+- Vérificateur local autonome : [`../security/verifier.md`](../security/verifier.md)
 - Politique de vulnérabilités : [`../security/vulnerability-policy.md`](../security/vulnerability-policy.md)
 - Signatures et attestations : [`../security/signing-and-attestations.md`](../security/signing-and-attestations.md)
 - Expérimentations : [`../experiments/README.md`](../experiments/README.md)

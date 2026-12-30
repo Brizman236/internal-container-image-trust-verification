@@ -5,15 +5,23 @@
 Ce document synthétise ce qui est réalisé, ce qui est décidé pour la cible,
 ce qui reste à implémenter et ce qui est suspendu ou hors périmètre.
 
-> **Constat de vérification (2026-12-22, HEAD `b4e6022`).**
+> **Constat de vérification (2026-12-30, HEAD `23bd405`).**
+> Un **vérificateur local autonome** (`security/verifier/`, politique
+> `security/config/trust/trust-policy.yaml`, rapports atomiques dans
+> `security/reports/verification/`, 50 tests mockés) est implémenté et testé
+> hors CI/CD ; il n'applique ni la politique de sévérité ni la fraîcheur de la
+> base et ne remplace pas la CD.
 > Un workflow unique `.github/workflows/ci.yml` est présent et suivi sur
-> `origin/main` (commits `239e434` à `b4e6022` du 22 décembre 2026). Il suit un
-> déclenchement manuel, un job unique avec matrice des trois services et un ordre
-> propre ; **aucun run réussi n'est consigné** et ses choix ne sont pas validés.
-> Les parcours Pull Request et publication après fusion `main` restent non
-> implémentés. L'application de démonstration et sa conteneurisation locale sont
-> implémentées. Les expérimentations de sécurité sont locales et pédagogiques. La
-> documentation d'architecture cible est constituée des présents documents.
+> `origin/main` (commits `239e434` à `23bd405`, 22 au 28 décembre 2026). Il se
+> déclenche sur `workflow_dispatch` **et** `push` sur `main` (commentaire
+> contradictoire), avec un job unique, une matrice des trois services et un
+> ordre non conforme à la cible ; **aucun run réussi n'est consigné** et ses
+> choix ne sont pas validés. Les parcours Pull Request et publication après
+> fusion `main` restent non implémentés au sens de la cible. L'application de
+> démonstration et sa conteneurisation locale sont implémentées (85 tests au
+> total avec le vérificateur). Les expérimentations de sécurité restent locales
+> et pédagogiques. La documentation d'architecture cible est constituée des
+> présents documents.
 
 ## 2. Vue d'ensemble des phases
 
@@ -21,56 +29,63 @@ ce qui reste à implémenter et ce qui est suspendu ou hors périmètre.
 flowchart LR
   P0["Phase 0 — Support<br/>Application FastAPI + SQLite<br/>Docker Compose local<br/>IMPLÉMENTÉ"] --> P1["Phase 1 — Expérimentations<br/>Cosign, BuildKit, Trivy,<br/>prédicat et contrôles<br/>RÉALISÉES LOCALEMENT"]
   P1 --> P2["Phase 2 — CI<br/>GitHub Actions, BuildKit, Syft,<br/>GitHub Artifact Attestations,<br/>Trivy, Cosign, GHCR à confirmer<br/>WORKFLOW PRÉSENT, NON VALIDÉ"]
-  P2 --> P3["Phase 3 — Vérification CD<br/>Vérification indépendante<br/>des preuves<br/>SUSPENDUE / NON IMPLÉMENTÉE"]
+  P2 --> P2B["Phase 2b — Vérification locale autonome<br/>security/verifier, politique YAML,<br/>rapports, 50 tests mockés<br/>IMPLÉMENTÉE HORS CI/CD"]
+  P2B --> P3["Phase 3 — Vérification CD<br/>Vérification indépendante<br/>des preuves<br/>SUSPENDUE / NON IMPLÉMENTÉE"]
   P3 --> P4["Phase 4 — Déploiement<br/>Kubernetes, Argo CD,<br/>Kyverno, exploitation<br/>HORS PÉRIMÈTRE ACTUEL"]
 ```
 
 Les phases ne sont pas des engagements calendaires. Aucune date d'achèvement
 n'est fixée dans le corpus.
 
-## 3. Phase actuelle : CI uniquement
+## 3. Phase actuelle : CI et vérification locale autonome
 
 ### 3.1 Ce qui est déjà acquis
 
 | Élément | État |
 |---|---|
-| Application de démonstration (3 services FastAPI, SQLite, interface web) | Implémentée et testée localement ; 35 tests documentés, `make check` et Docker Compose validés lors des contrôles antérieurs. |
+| Application de démonstration (3 services FastAPI, SQLite, interface web) | Implémentée et testée localement : 35 tests applicatifs (85 au total avec le vérificateur), `make check` et Docker Compose validés lors des contrôles antérieurs. |
 | Conteneurisation locale (`Dockerfile`, `compose.yaml`, volume partagé, bootstrap) | Implémentée localement. |
-| Workflow GitHub Actions actuel | **Présent, non validé** : `.github/workflows/ci.yml`, déclenchement `workflow_dispatch`, job unique avec matrice des trois services, étapes Buildx, Syft, Trivy, GHCR, Cosign et `actions/attest@v4` ; aucun run réussi consigné. |
-| Décisions d'architecture cibles | Registre `ARCH-*` documenté dans [`architecture/decisions.md`](architecture/decisions.md). |
+| Vérificateur local autonome | **Implémenté et testé** (50 tests mockés) : `security/verifier/` (4 modules), CLI `--image` digest `sha256` obligatoire, `--policy` optionnel (défaut `security/config/trust/trust-policy.yaml`), 9 contrôles, codes de sortie 0/1/2, rapports atomiques dans `security/reports/verification/` ; hors CI/CD. |
+| Politique de confiance locale | `security/config/trust/trust-policy.yaml` (`ARCH-PRV-04` reste proposée) ; validation stricte ; empreinte SHA-256 inscrite dans les rapports ; pas de règle de sévérité ni de fraîcheur de base. |
+| Rapport d'exemple | `security/reports/verification/requests-706ff602f63a.json` : `REJECT` attendu pour scan Trivy de plus de 24 h, autres contrôles `PASS`. |
+| Workflow GitHub Actions actuel | **Présent, non validé** : `.github/workflows/ci.yml`, déclencheurs `workflow_dispatch` et `push` sur `main` (commentaire contradictoire), job unique avec matrice des trois services, étapes Buildx, Syft, Trivy (`format: 'cosign-vuln'`, `exit-code: '0'`), GHCR, Cosign et `actions/attest@v4` ; aucun run réussi consigné. |
+| Décisions d'architecture cibles | Registre `ARCH-*` documenté dans [`architecture/decisions.md`](architecture/decisions.md) ; statuts inchangés. |
 | Modèle de preuves et de sécurité | Documenté dans [`architecture/evidence-model.md`](architecture/evidence-model.md) et [`architecture/security-model.md`](architecture/security-model.md). |
 | Expérience clés Cosign | Réussie localement (`v3.1.6`). |
 | Expérience BuildKit | Réussie localement (SBOM SPDX + provenance SLSA v1, publication OCI locale). |
 | Expérience Trivy | Techniquement réussie localement ; image non conforme (62 `HIGH`). |
-| Attestation/prédicat et contrôles structurels | Partiels : écart de format Cosign à résoudre. |
+| Attestation/prédicat et contrôles structurels | Partiels : écart de format Cosign à résoudre ; scripts expérimentaux distincts du vérificateur local. |
 | Scripts de sécurité | Expérimentaux, contrôles structurels uniquement. |
-| Ressources sensibles | Clés privées, `.env`, rapports complets et attestations récupérées non versionnés ; `.lab-artifacts/` ignoré et vide. |
+| Ressources sensibles | Clés privées, `.env`, rapports complets et attestations récupérées non versionnés ; `.lab-artifacts/` ignoré et vide ; aucun jeton dans les rapports du vérificateur. |
 
-### 3.2 Ce qui reste à implémenter pour la CI
+### 3.2 Ce qui reste à implémenter ou arbitrer
 
 | Élément cible ou observé | Statut actuel | Référence |
 |---|---|---|
 | Workflow GitHub Actions de Pull Request | Non implémenté, non testé | [`pipelines/github-actions.md`](pipelines/github-actions.md) |
-| Workflow GitHub Actions de publication sur push `main` | Non implémenté, non testé ; le workflow actuel est manuel uniquement | [`pipelines/github-actions.md`](pipelines/github-actions.md) |
-| Workflow actuel `.github/workflows/ci.yml` | **Présent, non validé** : manuel, job unique/matrice, permissions globales, actions non épinglées, sans concurrence ; à statuer | [`architecture/ci-architecture.md`](architecture/ci-architecture.md) §9 |
+| Workflow GitHub Actions de publication sur `push` `main` | Non implémenté au sens de la cible ; le workflow actuel réagit aussi au `push` sur `main` mais reste non validé | [`pipelines/github-actions.md`](pipelines/github-actions.md) |
+| Workflow actuel `.github/workflows/ci.yml` | **Présent, non validé** : déclencheurs `workflow_dispatch` + `push` sur `main` (commentaire contradictoire), job unique/matrice, permissions globales, actions non épinglées, sans concurrence ; à statuer | [`architecture/ci-architecture.md`](architecture/ci-architecture.md) §9 |
 | Construction avec BuildKit | Étape présente dans le workflow non validé (`linux/amd64`, build local) ; expérience locale historique | [`architecture/ci-architecture.md`](architecture/ci-architecture.md) |
 | Génération SBOM avec Syft (CycloneDX JSON) | Décidé (`ARCH-SBOM-01`) ; étape présente dans le workflow non validé, sur tag local avant digest | [`architecture/decisions.md`](architecture/decisions.md) |
-| Provenance avec GitHub Artifact Attestations (SLSA Provenance v1) | Décidé (`ARCH-PRV-01`) ; étape `actions/attest@v4` présente sans `predicate-type` explicite, non validée | [`architecture/decisions.md`](architecture/decisions.md) |
-| Signature Cosign keyless de l'image, du SBOM et de l'attestation de vulnérabilités | Décidé (`ARCH-PRV-02`) ; étapes Cosign présentes sans clé explicite ; keyless et paramètres Sigstore non validés | [`security/signing-and-attestations.md`](security/signing-and-attestations.md) |
-| Scan Trivy en CI | Décidé (`ARCH-VULN-01`) ; étape présente dans le workflow non validé (JSON non bloquant, tag local avant digest, métadonnées de base non collectées) | [`security/vulnerability-policy.md`](security/vulnerability-policy.md) |
-| Attestation de vulnérabilités et fraîcheur 24 h | Décidé (`ARCH-VULN-02`) ; format, collecte des métadonnées, contrôle et politique non implémentés ; `--type vuln` non arbitré | [`security/vulnerability-policy.md`](security/vulnerability-policy.md) |
+| Provenance avec GitHub Artifact Attestations (SLSA Provenance v1) | Décidé (`ARCH-PRV-01`) ; étape `actions/attest@v4` présente sans `predicate-type` explicite, non validée ; le vérificateur local authentifie le bundle et contrôle les champs SLSA/commit hors CI/CD | [`architecture/decisions.md`](architecture/decisions.md) |
+| Signature Cosign keyless de l'image, du SBOM et de l'attestation de vulnérabilités | Décidé (`ARCH-PRV-02`) ; étapes Cosign présentes sans clé explicite ; keyless et paramètres Sigstore non validés ; vérification locale keyless implémentée hors CI/CD | [`security/signing-and-attestations.md`](security/signing-and-attestations.md) |
+| Scan Trivy en CI | Décidé (`ARCH-VULN-01`) ; étape présente dans le workflow non validé (`format: 'cosign-vuln'`, `exit-code: '0'`, autres options par défaut, tag local avant digest, métadonnées de base non collectées) | [`security/vulnerability-policy.md`](security/vulnerability-policy.md) |
+| Attestation de vulnérabilités et fraîcheur 24 h | Décidé (`ARCH-VULN-02`) ; le vérificateur local contrôle la fraîcheur du scan (24 h strictement < depuis `scanStartedOn`/`scanFinishedOn` authentifiés) ; la fraîcheur de la base, la collecte des métadonnées et la politique de sévérité restent non implémentées ; `--type vuln` non arbitré | [`security/vulnerability-policy.md`](security/vulnerability-policy.md) |
+| Politique de sévérité `CRITICAL`/`HIGH` | Décidée ; **non appliquée** par le workflow (`exit-code: '0'`) ni par le vérificateur local | [`security/vulnerability-policy.md`](security/vulnerability-policy.md) |
+| Intégration du vérificateur local | **Non intégré** au workflow CI ni à la CD ; décider son intégration et compléter sévérité/fraîcheur de base | [`security/verifier.md`](security/verifier.md) |
 | Publication dans GHCR | **À CONFIRMER** (`ARCH-REG-01`) ; le workflow pousse vers `ghcr.io/brizman236/<service>` sans run ni test de récupération | [`architecture/decisions.md`](architecture/decisions.md) |
-| Politique stricte de provenance | **PROPOSÉE** (`ARCH-PRV-04`) ; à valider, non appliquée | [`architecture/decisions.md`](architecture/decisions.md) |
+| Politique stricte de provenance | **PROPOSÉE** (`ARCH-PRV-04`) ; contrôles configurés appliqués localement hors CI/CD mais décision non validée ; workflow non vérifiant | [`architecture/decisions.md`](architecture/decisions.md) |
 | Contrôles PR (tests, SAST, SCA, secrets) | Non présents dans le workflow actuel, non définis pour la cible | [`pipelines/github-actions.md`](pipelines/github-actions.md) |
-| Tests d'intégration de la chaîne CI | Non définis ; aucun run ni test négatif consigné | À concevoir avec l'implémentation |
+| Tests d'intégration de la chaîne CI | Non définis ; les 50 tests mockés du vérificateur ne constituent pas un test de bout en bout ; aucun run ni test négatif consigné | À concevoir avec l'implémentation |
 
 ## 4. Points à trancher avant validation ou implémentation de la CI
 
 1. **Statut du workflow actuel** : le considérer comme une implémentation
    expérimentale non validée à corriger ou comme une première implémentation
-   officielle à valider ; décider du déclencheur `workflow_dispatch` seul, de
-   l'absence de garde `main` et du rétablissement éventuel de `push`/Pull
-   Request.
+   officielle à valider ; statuer sur les déclencheurs actuels
+   (`workflow_dispatch` **et** `push` sur `main`, malgré le commentaire
+   contraire), sur l'absence de garde `main` pour le déclenchement manuel et sur
+   l'ajout éventuel des Pull Requests.
 2. **Registre officiel et namespace** : confirmer GHCR (`ARCH-REG-01`) ou choisir
    une autre cible ; arbitrer `ghcr.io/brizman236/<service>` par rapport à
    `ghcr.io/OWNER/REPOSITORY/IMAGE`, les droits, la visibilité et la rétention.
@@ -91,11 +106,16 @@ n'est fixée dans le corpus.
 8. **Preuves OCI** : définir comment SBOM, provenance et attestation de
    vulnérabilités sont publiés, récupérés et découverts dans le registre.
 9. **Fraîcheur, renouvellement et conservation** : préciser les contrôles
-   opératoires des dates, de l'horloge et de la base, la ré-attestation après
-   24 heures, la rétention, le remplacement et l'audit.
-10. **Tests** : définir les tests positifs et négatifs (preuve absente, invalide,
-    périmée, mauvais digest, signataire non autorisé, vulnérabilités bloquantes)
-    et consigner un run réussi et des preuves récupérables.
+   opératoires des dates, de l'horloge et de la base (non implémentés dans le
+   vérificateur local), la ré-attestation après 24 heures, la rétention, le
+   remplacement et l'audit.
+10. **Tests** : définir les tests positifs et négatifs d'intégration (preuve
+    absente, invalide, périmée, mauvais digest, signataire non autorisé,
+    vulnérabilités bloquantes) et consigner un run réussi et des preuves
+    récupérables ; les tests du vérificateur sont mockés.
+11. **Vérificateur local** : implémenter la politique de sévérité et la
+    fraîcheur de la base, puis statuer sur son intégration en CI, en CD ou hors
+    pipeline, sans modifier les statuts de décision (`ARCH-PRV-04` proposée).
 
 ## 5. Volet CD : suspendu, mais fondations préservées
 
@@ -105,8 +125,12 @@ n'est fixée dans le corpus.
   réalisée par le mécanisme de livraison futur.
 - **Suspendu** : `ARCH-CD-01` (Argo CD, Kyverno) et `INFRA-01` (cluster
   Kubernetes local sur trois VMs).
-- **Non implémenté** : tout workflow CD, tout vérificateur automatique, toute
-  admission et tout déploiement.
+- **Implémenté hors CI/CD** : le vérificateur local autonome
+  (`security/verifier/`, 50 tests mockés) vérifie les preuves publiées et produit
+  des rapports ; il n'applique ni la sévérité ni la fraîcheur de la base et ne
+  constitue pas la CD.
+- **Non implémenté** : tout workflow CD, la vérification par le mécanisme de
+  livraison futur, toute admission et tout déploiement.
 
 ```mermaid
 flowchart LR
@@ -131,6 +155,12 @@ flowchart LR
 ```
 
 ### 5.2 Comment reprendre la CD sans remettre en cause la CI
+
+Un **vérificateur local autonome** (`security/verifier/`) préfigure déjà une
+partie de cette vérification sans être la CD : il applique la politique YAML aux
+preuves publiées, couvre signature, identité/émetteur, SBOM, provenance, digest,
+fraîcheur du scan et commit GitHub, et écrit des rapports atomiques. Il reste à
+compléter (sévérité, fraîcheur de la base) et à intégrer.
 
 La reprise future pourra s'appuyer sur les fondations suivantes déjà définies
 pour la CI :

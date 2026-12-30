@@ -16,6 +16,14 @@ la politique sont décrites dans
 et
 [`../../docs/security/vulnerability-policy.md`](../../docs/security/vulnerability-policy.md).
 
+> **Vérificateur local distinct.** Un vérificateur autonome
+> [`security/verifier/`](../../security/verifier/verify.py) (50 tests mockés,
+> politique `security/config/trust/trust-policy.yaml`) est implémenté hors CI/CD
+> et authentifie cryptographiquement les preuves publiées. Il est distinct de
+> ces expériences et des scripts structurels, et n'est intégré ni au workflow
+> ni à une CD ; voir
+> [`../../docs/security/verifier.md`](../../docs/security/verifier.md).
+
 Aucun résultat brut de vérification n'est conservé ici : les attestations
 récupérées (1,6 à 2,2 Mo) sont temporaires, ignorées par Git et peuvent être
 régénérées dans `.lab-artifacts/trivy/`. Les contrôles des scripts sont
