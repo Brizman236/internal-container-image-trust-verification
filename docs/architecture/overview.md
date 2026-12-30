@@ -65,6 +65,14 @@ comme des prérequis ou des composants déjà intégrés.
   sévérité ni la fraîcheur de la base. La vérification indépendante future par
   le mécanisme de livraison (`ARCH-PRV-03`) reste suspendue.
 
+> **Écart assumé par rapport au cadrage initial.** Le document de cadrage
+> excluait la réalisation d'un moteur de vérification ou d'une CLI sur mesure
+> dans la première expérimentation. Le vérificateur local autonome a été ajouté
+> comme outil expérimental pour valider les contrôles hors pipeline ; il n'est
+> intégré ni à la CI ni à une CD, ne remplace pas le mécanisme de livraison
+> futur et ne modifie aucun statut de décision. Voir
+> [`../security/verifier.md`](../security/verifier.md).
+
 ### 3.2 Hors périmètre actuel
 
 | Sujet | Traitement |

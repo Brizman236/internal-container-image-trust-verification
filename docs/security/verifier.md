@@ -15,7 +15,10 @@ déjà publiées dans un registre OCI pour une image épinglée par son digest
 > ni à une chaîne CD. Argo CD, Kyverno et Kubernetes restent suspendus. Le
 > statut de la décision `ARCH-PRV-04` reste **PROPOSÉE** : le vérificateur
 > applique les contrôles de provenance configurés dans la politique locale,
-> sans valider formellement cette décision ni le workflow CI.
+> sans valider formellement cette décision ni le workflow CI. Cet outil constitue
+> un **écart assumé par rapport au cadrage initial**, qui excluait un moteur ou
+> une CLI de vérification sur mesure : il reste expérimental, hors CI/CD, et ne
+> remplace pas le mécanisme de livraison futur.
 
 Le vérificateur ne construit pas d'image, ne lance pas Trivy, ne produit ni ne
 modifie de signature ou d'attestation, et ne contacte pas Kubernetes ni un

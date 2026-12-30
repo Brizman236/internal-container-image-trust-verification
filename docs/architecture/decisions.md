@@ -486,6 +486,7 @@ au §1.
 | Architectures air-gapped | **Hors périmètre actuel** | Non étudiées ni requises dans cette phase. |
 | Plateforme de production complète | **Hors périmètre actuel** | Le Lab est expérimental et pédagogique ; il ne construit pas de plateforme d'exploitation. |
 | Déploiement effectif et contrôle continu des charges | **Hors périmètre actuel** | Une évolution future distincte ; la décision de conformité ne déclenche aucun déploiement. |
+| Moteur de vérification ou CLI sur mesure | **Hors périmètre du cadrage initial** | Le vérificateur local autonome (`security/verifier/`) est un écart expérimental assumé : il valide les contrôles hors CI/CD, n'est ni intégré au pipeline ni constitutif de la CD, et ne crée aucune décision. Voir [`../security/verifier.md`](../security/verifier.md). |
 
 ### 4.1 Historique et décisions remplacées
 
