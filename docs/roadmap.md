@@ -5,17 +5,18 @@
 Ce document synthétise ce qui est réalisé, ce qui est décidé pour la cible,
 ce qui reste à implémenter et ce qui est suspendu ou hors périmètre.
 
-> **Constat de vérification (2026-12-30, HEAD `23bd405`).**
+> **Constat de vérification (2026-12-30).**
 > Un **vérificateur local autonome** (`security/verifier/`, politique
 > `security/config/trust/trust-policy.yaml`, rapports atomiques dans
 > `security/reports/verification/`, 50 tests mockés) est implémenté et testé
 > hors CI/CD ; il n'applique ni la politique de sévérité ni la fraîcheur de la
 > base et ne remplace pas la CD.
 > Un workflow unique `.github/workflows/ci.yml` est présent et suivi sur
-> `origin/main` (commits `239e434` à `23bd405`, 22 au 28 décembre 2026). Il se
-> déclenche sur `workflow_dispatch` **et** `push` sur `main` (commentaire
-> contradictoire), avec un job unique, une matrice des trois services et un
-> ordre non conforme à la cible ; **aucun run réussi n'est consigné** et ses
+> `origin/main` (commits `239e434` à `23bd405`, 22 au 28 décembre 2026). Dans son
+> état actuel, il se déclenche uniquement sur `workflow_dispatch` (`push` sur
+> `main` désactivé), sans garde de branche pour un lancement manuel, avec un job
+> unique, une matrice des trois services et un ordre non conforme à la cible ;
+> **aucun run réussi n'est consigné** et ses
 > choix ne sont pas validés. Les parcours Pull Request et publication après
 > fusion `main` restent non implémentés au sens de la cible. L'application de
 > démonstration et sa conteneurisation locale sont implémentées (85 tests au
@@ -48,7 +49,7 @@ n'est fixée dans le corpus.
 | Vérificateur local autonome | **Implémenté et testé** (50 tests mockés) : `security/verifier/` (4 modules), CLI `--image` digest `sha256` obligatoire, `--policy` optionnel (défaut `security/config/trust/trust-policy.yaml`), 9 contrôles, codes de sortie 0/1/2, rapports atomiques dans `security/reports/verification/` ; hors CI/CD. |
 | Politique de confiance locale | `security/config/trust/trust-policy.yaml` (`ARCH-PRV-04` reste proposée) ; validation stricte ; empreinte SHA-256 inscrite dans les rapports ; pas de règle de sévérité ni de fraîcheur de base. |
 | Rapport d'exemple | `security/reports/verification/requests-706ff602f63a.json` : `REJECT` attendu pour scan Trivy de plus de 24 h, autres contrôles `PASS`. |
-| Workflow GitHub Actions actuel | **Présent, non validé** : `.github/workflows/ci.yml`, déclencheurs `workflow_dispatch` et `push` sur `main` (commentaire contradictoire), job unique avec matrice des trois services, étapes Buildx, Syft, Trivy (`format: 'cosign-vuln'`, `exit-code: '0'`), GHCR, Cosign et `actions/attest@v4` ; aucun run réussi consigné. |
+| Workflow GitHub Actions actuel | **Présent, non validé** : `.github/workflows/ci.yml`, déclencheur `workflow_dispatch` uniquement (`push` sur `main` désactivé), sans garde de branche, job unique avec matrice des trois services, étapes Buildx, Syft, Trivy (`format: 'cosign-vuln'`, `exit-code: '0'`), GHCR, Cosign et `actions/attest@v4` ; aucun run réussi consigné. |
 | Décisions d'architecture cibles | Registre `ARCH-*` documenté dans [`architecture/decisions.md`](architecture/decisions.md) ; statuts inchangés. |
 | Modèle de preuves et de sécurité | Documenté dans [`architecture/evidence-model.md`](architecture/evidence-model.md) et [`architecture/security-model.md`](architecture/security-model.md). |
 | Expérience clés Cosign | Réussie localement (`v3.1.6`). |
@@ -63,8 +64,8 @@ n'est fixée dans le corpus.
 | Élément cible ou observé | Statut actuel | Référence |
 |---|---|---|
 | Workflow GitHub Actions de Pull Request | Non implémenté, non testé | [`pipelines/github-actions.md`](pipelines/github-actions.md) |
-| Workflow GitHub Actions de publication sur `push` `main` | Non implémenté au sens de la cible ; le workflow actuel réagit aussi au `push` sur `main` mais reste non validé | [`pipelines/github-actions.md`](pipelines/github-actions.md) |
-| Workflow actuel `.github/workflows/ci.yml` | **Présent, non validé** : déclencheurs `workflow_dispatch` + `push` sur `main` (commentaire contradictoire), job unique/matrice, permissions globales, actions non épinglées, sans concurrence ; à statuer | [`architecture/ci-architecture.md`](architecture/ci-architecture.md) §9 |
+| Workflow GitHub Actions de publication sur `push` `main` | Non implémenté au sens de la cible ; le workflow actuel ne se déclenche que manuellement (`workflow_dispatch`) et reste non validé | [`pipelines/github-actions.md`](pipelines/github-actions.md) |
+| Workflow actuel `.github/workflows/ci.yml` | **Présent, non validé** : déclencheur `workflow_dispatch` uniquement (`push` sur `main` désactivé), job unique/matrice, permissions globales, actions non épinglées, sans concurrence ; à statuer | [`architecture/ci-architecture.md`](architecture/ci-architecture.md) §9 |
 | Construction avec BuildKit | Étape présente dans le workflow non validé (`linux/amd64`, build local) ; expérience locale historique | [`architecture/ci-architecture.md`](architecture/ci-architecture.md) |
 | Génération SBOM avec Syft (CycloneDX JSON) | Décidé (`ARCH-SBOM-01`) ; étape présente dans le workflow non validé, sur tag local avant digest | [`architecture/decisions.md`](architecture/decisions.md) |
 | Provenance avec GitHub Artifact Attestations (SLSA Provenance v1) | Décidé (`ARCH-PRV-01`) ; étape `actions/attest@v4` présente sans `predicate-type` explicite, non validée ; le vérificateur local authentifie le bundle et contrôle les champs SLSA/commit hors CI/CD | [`architecture/decisions.md`](architecture/decisions.md) |
@@ -82,10 +83,9 @@ n'est fixée dans le corpus.
 
 1. **Statut du workflow actuel** : le considérer comme une implémentation
    expérimentale non validée à corriger ou comme une première implémentation
-   officielle à valider ; statuer sur les déclencheurs actuels
-   (`workflow_dispatch` **et** `push` sur `main`, malgré le commentaire
-   contraire), sur l'absence de garde `main` pour le déclenchement manuel et sur
-   l'ajout éventuel des Pull Requests.
+   officielle à valider ; statuer sur le déclencheur actuel (`workflow_dispatch`
+   uniquement, `push` sur `main` désactivé), sur l'absence de garde `main` pour
+   le déclenchement manuel et sur l'ajout éventuel des Pull Requests.
 2. **Registre officiel et namespace** : confirmer GHCR (`ARCH-REG-01`) ou choisir
    une autre cible ; arbitrer `ghcr.io/brizman236/<service>` par rapport à
    `ghcr.io/OWNER/REPOSITORY/IMAGE`, les droits, la visibilité et la rétention.

@@ -508,9 +508,9 @@ Un unique fichier `.github/workflows/ci.yml` est suivi et poussé sur
 factuel **ne crée aucune décision validée** et ne transforme pas les choix
 d'implémentation en architecture approuvée :
 
-- déclencheurs `workflow_dispatch` **et** `push` sur `main` (lignes 17-21), alors
-  que le commentaire du fichier (lignes 15-16) affirme encore que le push est
-  désactivé ; aucune garde n'impose `refs/heads/main` à un lancement manuel ;
+- déclencheur `workflow_dispatch` uniquement dans l'état actuel du fichier : le
+  déclenchement `push` sur `main` est commenté (lignes 17-21) ; aucune garde
+  n'impose `refs/heads/main` à un lancement manuel ;
 - un seul job `build-and-push`, matrice `requests`, `documents`,
   `notifications`, `fail-fast: false`, sans règle `concurrency` ;
 - permissions globales `contents: read`, `packages: write`, `id-token: write`,

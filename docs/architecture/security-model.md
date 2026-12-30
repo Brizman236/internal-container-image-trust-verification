@@ -176,7 +176,7 @@ implémentées.
 | **Base de vulnérabilités périmée ou incohérente** | Le scan s'appuie sur une base ancienne ou des métadonnées incohérentes. | Contrôle des dates de base (`updatedAt`, `downloadedAt`, `nextUpdate`), refus des valeurs absentes/invalides/incohérentes. | Décidé ; **non implémenté** dans le vérificateur local ni dans le workflow (métadonnées non lues/collectées) ; critères opératoires à implémenter. |
 | **Vulnérabilités bloquantes non refusées** | Un rapport contient `CRITICAL` ou `HIGH` mais la chaîne publie sans refus. | Application de la politique de sévérité avant acceptation ou publication, avec preuve de refus. | Politique décidée ; ni le workflow (Trivy `format: 'cosign-vuln'`, `exit-code: '0'`) ni le vérificateur local (fraîcheur seulement) ne l'appliquent ; point à arbitrer et implémenter. |
 | **Échec partiel ou publication avant preuves** | Une image est poussée puis la signature, l'attestation ou la provenance échoue. | Publier des preuves complètes ou empêcher la publication ; définir l'atomicité et le nettoyage. | Non traité dans le workflow actuel (push avant preuves, pas de rollback ni de concurrence). |
-| **Déclenchement hors branche ou non maîtrisé** | Le workflow est lancé manuellement sur une autre référence que `main`. | Restreindre le déclencheur et la référence autorisée. | Non traité : le workflow déclenche sur `workflow_dispatch` **et** `push` sur `main` (commentaire contradictoire), sans garde de branche pour le déclenchement manuel. |
+| **Déclenchement hors branche ou non maîtrisé** | Le workflow est lancé manuellement sur une autre référence que `main`. | Restreindre le déclencheur et la référence autorisée. | Non traité : le workflow n'utilise que `workflow_dispatch` (`push` sur `main` désactivé) et aucune garde de branche n'impose `main` à un lancement manuel. |
 | **Action tierce compromise ou version flottante** | Une action référencée par tag mobile change de code ou est compromise. | Épingler les actions par commit SHA, revoir les mises à jour et limiter les permissions. | Non appliqué dans le workflow actuel (tags mobiles, options Trivy non fixées suivant les défauts de l'action, permissions globales). |
 | **Faux sentiment de sécurité** | Un rapport sans vulnérabilités `HIGH`/`CRITICAL` est interprété comme une garantie absolue. | Documenter la limite : résultat lié aux connaissances et à la base au moment du scan ; signaler `UNKNOWN` et analyse. | Limite documentée ; pas de garantie absolue. |
 | **SBOM falsifié ou non rattaché** | Un SBOM est modifié, remplacé ou provient d'une autre image. | Signature Cosign, identité autorisée, digest exact. | Décidé (`ARCH-SBOM-02`) ; le vérificateur local authentifie l'attestation SBOM, son type et ses sujets exacts sans interpréter les composants ; le workflow ne vérifie pas. |
@@ -190,9 +190,9 @@ implémentées.
 Le fichier `.github/workflows/ci.yml` (commits `239e434` à `23bd405` du
 22 au 28 décembre 2026) ne constitue pas une validation du modèle de sécurité :
 
-- il se déclenche sur `workflow_dispatch` **et** `push` sur `main` (lignes
-  17-21), alors que son commentaire affirme encore que le push est désactivé ;
-  aucune garde n'impose `main` à un lancement manuel ;
+- il se déclenche uniquement sur `workflow_dispatch` dans l'état actuel du
+  fichier ; le bloc `push` sur `main` est commenté (lignes 17-21) et aucune
+  garde n'impose `main` à un lancement manuel ;
 - il accorde des permissions globales (`packages: write`, `id-token: write`,
   `attestations: write`, `artifact-metadata: write`) à toutes les instances de
   la matrice et n'épingle aucune action par SHA ;

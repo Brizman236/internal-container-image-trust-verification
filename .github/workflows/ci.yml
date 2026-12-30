@@ -16,9 +16,9 @@ name: Build, Scan, Attest & Push
 # sur main est désactivé ; aucune garde n'impose non plus de tourner sur main.
 on:
   workflow_dispatch:
-  push:
-    branches:
-      - main
+  # push:
+  #   branches:
+  #     - main
 
 # Permissions globales héritées par toutes les étapes et toutes les instances de
 # la matrice. Le moindre privilège par étape n'est pas encore appliqué.

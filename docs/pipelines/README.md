@@ -3,8 +3,8 @@
 > **Statut : un workflow existe, il n'est pas validé ; un vérificateur local
 > autonome existe hors CI/CD.**
 > Le dépôt contient `.github/workflows/ci.yml` (commits `239e434` à `23bd405`,
-> 22 au 28 décembre 2026) : déclencheurs `workflow_dispatch` **et** `push` sur
-> `main` (commentaire contradictoire affirmant le contraire), job unique avec
+> 22 au 28 décembre 2026) : déclencheur `workflow_dispatch` uniquement (`push`
+> sur `main` désactivé dans le fichier), sans garde de branche, job unique avec
 > matrice des trois services et étapes Buildx, Syft, Trivy
 > (`format: 'cosign-vuln'`, `exit-code: '0'`), GHCR, Cosign et
 > `actions/attest@v4`. Aucun run réussi n'est consigné. Les parcours cibles Pull
@@ -38,9 +38,9 @@
 
 ## Travail à concevoir ou à valider avant implémentation
 
-1. Statuer sur le workflow actuel non validé : déclencheurs `workflow_dispatch`
-   et `push` sur `main` (commentaire contradictoire), absence de garde de branche
-   pour le déclenchement manuel, job unique/matrice, `fail-fast` et concurrence.
+1. Statuer sur le workflow actuel non validé : déclencheur `workflow_dispatch`
+   uniquement (`push` sur `main` désactivé), absence de garde de branche pour le
+   déclenchement manuel, job unique/matrice, `fail-fast` et concurrence.
 2. Confirmer le registre cible (`ARCH-REG-01`), le namespace GHCR, les
    permissions et les modalités de publication.
 3. Définir les déclencheurs, jobs, dépendances et règles de concurrence des

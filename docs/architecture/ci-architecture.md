@@ -10,9 +10,9 @@ la publication officielle après fusion dans `main`.
 > **Statut : conception cible non validée.**
 > Un workflow unique [`.github/workflows/ci.yml`](../../.github/workflows/ci.yml)
 > est présent depuis le 22 décembre 2026, mais il n'est **pas validé** et aucun
-> run réussi n'est consigné. Il se déclenche sur `workflow_dispatch` **et**
-> `push` sur `main` (commentaire interne contradictoire) et suit un ordre
-> différent de la cible, décrit au §9 et dans
+> run réussi n'est consigné. Il se déclenche uniquement sur `workflow_dispatch`
+> (`push` sur `main` désactivé dans le fichier), sans garde de branche, et suit
+> un ordre différent de la cible, décrit au §9 et dans
 > [`../pipelines/github-actions.md`](../pipelines/github-actions.md) §5. Un
 > **vérificateur local autonome** (`security/verifier/`, 50 tests mockés) est
 > implémenté hors CI/CD et n'est intégré ni à ce workflow ni à une CD. Les
@@ -34,7 +34,7 @@ locales historiques.
 | Composant | Responsabilité dans la CI cible | Sortie / preuve | État actuel |
 |---|---|---|---|
 | **GitHub** | Héberger le code, les workflows et les configurations versionnées. | Commit source, définitions de workflows, identité OIDC. | Dépôt et workflow `.github/workflows/ci.yml` présents ; identités et noms cibles non fixés. |
-| **GitHub Actions** | Exécuter les contrôles, la construction, la génération des preuves et la publication. | Jobs, journaux, artefacts de workflow. | Workflow unique présent (`workflow_dispatch` et `push` sur `main`, job `build-and-push`) ; non validé, aucun run réussi consigné. |
+| **GitHub Actions** | Exécuter les contrôles, la construction, la génération des preuves et la publication. | Jobs, journaux, artefacts de workflow. | Workflow unique présent (`workflow_dispatch` uniquement, `push` sur `main` désactivé, job `build-and-push`) ; non validé, aucun run réussi consigné. |
 | **BuildKit** | Construire les images OCI à partir du dépôt. | Image et digest. | Moteur retenu ; expérience locale historique ; étape `docker/build-push-action@v6` présente dans le workflow actuel, non validée. |
 | **Syft** | Générer le SBOM de l'image construite. | SBOM **CycloneDX JSON**. | Décidé (`ARCH-SBOM-01`) ; étape `anchore/sbom-action@v0` présente dans le workflow actuel, non validée. |
 | **GitHub Artifact Attestations** | Produire la provenance authentifiée de la construction. | Provenance **SLSA Provenance v1**. | Décidé (`ARCH-PRV-01`) ; étape `actions/attest@v4` présente sans `predicate-type` explicite, non validée. |
@@ -180,7 +180,7 @@ sequenceDiagram
   C-->>A: Signatures
   A->>R: Publier image + preuves liées au digest
   R-->>A: Références publiées / digests
-  Note over A,R: Cible non validée — le workflow actuel se déclenche sur workflow_dispatch et push main, avec un ordre différent
+  Note over A,R: Cible non validée — le workflow actuel se déclenche sur workflow_dispatch uniquement (push main désactivé), avec un ordre différent
 ```
 
 ### 5.3 Preuves produites
@@ -321,7 +321,7 @@ validation du workflow.
 |---|---|
 | Application FastAPI et Docker Compose local | Implémentés et testés localement (35 tests applicatifs). |
 | Vérificateur local autonome | Implémenté et testé (50 tests mockés, 85 au total) : `security/verifier/` (4 modules), politique `security/config/trust/trust-policy.yaml` (SHA-256 `3475ea9a74d848423b11c98184824127f2ec37b6bb462beb13f713b3b0b7df2e`), rapports atomiques dans `security/reports/verification/`, exemple réel de rejet pour scan périmé. Hors CI/CD ; n'applique ni sévérité ni fraîcheur de base. |
-| Workflow GitHub Actions `.github/workflows/ci.yml` | **Présent, non validé** : déclencheurs `workflow_dispatch` **et** `push` sur `main` (commentaire contradictoire affirmant le contraire), job unique `build-and-push` avec matrice `requests` / `documents` / `notifications`, `fail-fast: false`, sans règle `concurrency` ; aucun run réussi consigné. |
+| Workflow GitHub Actions `.github/workflows/ci.yml` | **Présent, non validé** : déclencheur `workflow_dispatch` uniquement (`push` sur `main` désactivé dans le fichier), sans garde de branche, job unique `build-and-push` avec matrice `requests` / `documents` / `notifications`, `fail-fast: false`, sans règle `concurrency` ; aucun run réussi consigné. |
 | Permissions du workflow | Permissions globales `contents: read`, `packages: write`, `id-token: write`, `attestations: write`, `artifact-metadata: write`, héritées par toutes les instances de la matrice. |
 | BuildKit en workflow | Étape `docker/build-push-action@v6` présente : construction locale `linux/amd64` par cible, `push: false`, `load: true`, tags `latest` et `sha-<commit>`, labels OCI ; non validée. Expérience locale historique distincte. |
 | Syft / CycloneDX en workflow | Étape `anchore/sbom-action@v0` présente : `cyclonedx-json`, sortie `sbom.cdx.json`, à partir du tag local `sha-<commit>` avant push/digest ; non validée. |
@@ -335,10 +335,9 @@ validation du workflow.
 
 1. **Statut du workflow actuel** : le considérer comme une implémentation
    expérimentale non validée à corriger, ou comme une première implémentation
-   officielle à valider ? Faut-il conserver les déclencheurs actuels
-   (`workflow_dispatch` **et** `push` sur `main`, malgré le commentaire
-   contraire) et/ou ajouter les Pull Requests ? Comment interdire un lancement
-   manuel hors `main` ?
+   officielle à valider ? Faut-il conserver le déclencheur actuel
+   (`workflow_dispatch` uniquement, `push` sur `main` désactivé) et/ou ajouter
+   les Pull Requests ? Comment interdire un lancement manuel hors `main` ?
 2. Confirmer GHCR (`ARCH-REG-01`), le namespace (`ghcr.io/brizman236/<service>`
    ou `ghcr.io/OWNER/REPOSITORY/IMAGE`), la visibilité des packages,
    l'authentification et les permissions de publication.

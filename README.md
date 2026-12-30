@@ -23,6 +23,28 @@ chaîne CI/CD**.
 
 ## 1. Contexte et objectif
 
+### 1.1 Contexte stratégique
+
+La transformation numérique constitue un enjeu majeur pour le développement de
+l'Afrique. Elle ne se limite pas à développer des applications ou à dématérialiser
+des procédures : elle suppose aussi de pouvoir établir la **confiance dans les
+logiciels utilisés, dans leurs producteurs et dans les processus qui permettent
+de les construire et de les distribuer**.
+
+L'initiative **Digital Public Services & Software Trust** vise à renforcer la
+confiance dans les logiciels et les services numériques. Dans ce cadre, le Lab 1
+s'intéresse à la capacité des producteurs africains de logiciels à produire des
+logiciels dignes de confiance et à celle des organisations utilisatrices à
+vérifier les logiciels qu'elles utilisent, qu'ils soient développés localement
+ou fournis par des tiers.
+
+À terme, les enseignements du Lab 1 pourront contribuer à la mise en place de
+mécanismes de vérification accessibles, reproductibles et adaptables à
+différents contextes africains, sans prétendre résoudre à lui seul les enjeux de
+souveraineté numérique du continent.
+
+### 1.2 Objectif du Lab
+
 Une image présente dans un registre n'est pas digne de confiance du seul fait de
 sa disponibilité ou de son bon fonctionnement. Une organisation doit pouvoir
 répondre de manière vérifiable à des questions comme : qui a produit l'image ?
@@ -84,7 +106,7 @@ d'expérimentation**, pas le produit principal du projet.
 | Vérificateur local autonome (`security/verifier/`) | **Implémenté et testé** (50 tests mockés) : 9 contrôles, politique YAML, rapports JSON atomiques, codes de sortie 0/1/2. **Non intégré** au workflow CI ni à une CD. |
 | Politique de confiance (`security/config/trust/trust-policy.yaml`) | **Présente et appliquée par le vérificateur local** ; validation stricte, empreinte SHA-256 inscrite dans chaque rapport. Ne contient pas encore de règle de sévérité ni de fraîcheur de base. |
 | Rapports de vérification (`security/reports/verification/`) | Générés atomiquement par le vérificateur (`<service>-<12 premiers caractères du digest>.json`) ; un exemple réel de `REJECT` pour scan Trivy périmé est versionné. |
-| Workflow GitHub Actions (`.github/workflows/ci.yml`) | **Présent mais non validé** : déclencheurs `workflow_dispatch` et `push` sur `main` (commentaire interne contradictoire), job unique avec matrice des trois services, Buildx, Syft, Trivy, push GHCR, Cosign et `actions/attest@v4` ; **aucun run réussi ni preuve récupérée n'est consigné**. |
+| Workflow GitHub Actions (`.github/workflows/ci.yml`) | **Présent mais non validé** : déclencheur `workflow_dispatch` uniquement (`push` sur `main` désactivé dans le fichier), sans garde de branche pour un lancement manuel ; job unique avec matrice des trois services, Buildx, Syft, Trivy, push GHCR, Cosign et `actions/attest@v4` ; **aucun run réussi ni preuve récupérée n'est consigné**. |
 | Parcours CI cibles (Pull Request, publication après fusion `main`) | **Non implémentés** au sens de l'architecture cible ; décrits dans `docs/pipelines/` et `docs/architecture/ci-architecture.md`. |
 | Expérimentations locales Cosign, BuildKit, Trivy | **Réalisées localement** et documentées ; ce ne sont pas des pipelines. L'image Trivy expérimentale présentait 62 vulnérabilités `HIGH` et serait refusée par la politique. |
 | Scripts de sécurité (`security/scripts/`) | **Expérimentaux** : contrôles structurels ciblés, sans vérification cryptographique complète ; distincts du vérificateur local. |

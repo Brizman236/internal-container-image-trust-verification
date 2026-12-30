@@ -285,9 +285,9 @@ renouvellement) n'est pas encore défini. Les éléments à trancher comprennent
 - le traitement des erreurs techniques, des bases indisponibles ou incomplètes ;
 - la gestion des signatures et des certificats éphémères.
 
-**État observé du workflow actuel (non validé).** Le workflow se déclenche sur
-`workflow_dispatch` **et** `push` sur `main` (malgré un commentaire contraire),
-pousse les tags `sha-<commit>` et `latest` vers
+**État observé du workflow actuel (non validé).** Le workflow se déclenche
+uniquement sur `workflow_dispatch` (`push` sur `main` désactivé dans le fichier),
+sans garde de branche ; il pousse les tags `sha-<commit>` et `latest` vers
 `ghcr.io/brizman236/<service>`, puis résout le digest après le push avec
 `docker image inspect` et `RepoDigests[0]`. Il signe et atteste ensuite
 `IMAGE@digest` avec Cosign, et invoque `actions/attest@v4` avec

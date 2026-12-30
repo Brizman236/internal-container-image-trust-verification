@@ -2,6 +2,18 @@
 
 ## 1. Pourquoi ce Lab existe
 
+La transformation numérique constitue un enjeu majeur pour le développement de
+l'Afrique. Elle suppose notamment de pouvoir établir la confiance dans les
+logiciels utilisés, leurs producteurs et les processus de construction et de
+distribution. L'initiative **Digital Public Services & Software Trust** vise à
+renforcer cette confiance : le Lab 1 s'intéresse à la capacité des producteurs
+africains de logiciels à produire des logiciels dignes de confiance et à celle
+des organisations utilisatrices à vérifier les logiciels qu'elles utilisent,
+qu'ils soient développés localement ou fournis par des tiers. Il vise des
+mécanismes de vérification accessibles, reproductibles et adaptables à
+différents contextes africains, sans prétendre résoudre à lui seul les enjeux de
+souveraineté numérique du continent.
+
 Les organisations distribuent de plus en plus leurs applications sous forme
 d'images de conteneurs. Le simple fait qu'une image soit présente dans un
 registre ne garantit pas :
@@ -223,7 +235,7 @@ flowchart TB
 | Composant | Problème auquel il répond | Rôle dans le Lab | Interactions principales | Limites / points ouverts |
 |---|---|---|---|---|
 | **GitHub** | Héberger et tracer le code source, les workflows et les configurations. | Source de vérité du dépôt et des révisions. | Fournit le commit, les workflows et l'identité OIDC GitHub Actions. | Un workflow unique est présent ; les noms d'organisation, de dépôt et de workflows cibles ne sont pas validés dans ce corpus. |
-| **GitHub Actions** | Exécuter les contrôles et la publication de façon reproductible. | Orchestrer la CI cible : contrôles PR, publication après fusion dans `main`. | Déclenche BuildKit, Syft, Trivy, GitHub Artifact Attestations et Cosign. | Un workflow existe (`ci.yml`, déclencheurs `workflow_dispatch` et `push` sur `main`) mais n'est ni validé ni testé par un run consigné ; il ne réalise pas les deux parcours cibles. |
+| **GitHub Actions** | Exécuter les contrôles et la publication de façon reproductible. | Orchestrer la CI cible : contrôles PR, publication après fusion dans `main`. | Déclenche BuildKit, Syft, Trivy, GitHub Artifact Attestations et Cosign. | Un workflow existe (`ci.yml`, déclenchement manuel `workflow_dispatch` uniquement, sans garde `main`) mais n'est ni validé ni testé par un run consigné ; il ne réalise pas les deux parcours cibles. |
 | **BuildKit** | Construire des images OCI à partir du dépôt. | Moteur de construction cible. | Produit l'image et permet d'obtenir son digest. | Étape présente dans le workflow actuel (non validée) ; ne doit pas être la source officielle du SBOM ni de la provenance dans la cible. |
 | **Syft** | Rendre explicites les composants logiciels d'une image. | Générer le SBOM CycloneDX JSON. | Analyse l'image construite ; le SBOM est signé par Cosign et rattaché au digest. | Décidé (`ARCH-SBOM-01`) ; étape `anchore/sbom-action@v0` présente dans le workflow non validé ; le mécanisme de publication/découverte reste à définir. |
 | **GitHub Artifact Attestations** | Établir une provenance authentifiée liant le workflow, le commit et l'image. | Produire la provenance SLSA Provenance v1. | Lié à l'identité OIDC du workflow GitHub Actions. | Décidé (`ARCH-PRV-01`) ; étape `actions/attest@v4` présente sans `predicate-type` explicite dans le workflow non validé ; la politique `ARCH-PRV-04` est proposée. |
@@ -242,7 +254,7 @@ La documentation distingue trois niveaux qu'il ne faut pas confondre :
 | **Application de démonstration** | `service_requests/`, `service_documents/`, `service_notifications/`, `shared/`, `scripts/`, `tests/`, `Dockerfile`, `compose.yaml` | Implémentée et testée localement : 35 tests applicatifs, portés à 85 avec les 50 tests du vérificateur ; contrôles `make check` et Docker Compose rapportés lors des validations antérieures. |
 | **Vérificateur local autonome** | `security/verifier/`, `security/config/trust/trust-policy.yaml`, `security/reports/verification/`, `tests/security/test_verifier.py` | **Implémenté et testé** (50 tests mockés, aucun appel GHCR/GitHub/Cosign réel) : politique YAML validée strictement, 9 contrôles, rapports JSON atomiques expurgés, codes de sortie 0/1/2. Hors CI/CD ; n'applique ni la sévérité ni la fraîcheur de la base. |
 | **Expérimentations locales** | `security/scripts/`, `security/config/trust/cosign.pub`, `security/config/cosign/`, `experiments/`, `docs/experiments/` | Réalisées localement : clés Cosign, signature/vérification locale, expérience BuildKit, scan Trivy, prédicat et contrôles structurels. Ce ne sont pas des pipelines et elles restent distinctes du vérificateur local. |
-| **Pipelines CI/CD automatisés** | `.github/workflows/ci.yml`, `docs/pipelines/` | **Workflow unique présent, non validé.** Déclencheurs `workflow_dispatch` et `push` sur `main` (le commentaire du fichier affirme encore le contraire), job unique avec matrice des trois services, étapes Buildx, Syft, Trivy, GHCR, Cosign et `actions/attest@v4`. Aucun run réussi ni preuve récupérée n'est consigné ; les parcours Pull Request et publication après fusion `main` restent cibles non implémentées. |
+| **Pipelines CI/CD automatisés** | `.github/workflows/ci.yml`, `docs/pipelines/` | **Workflow unique présent, non validé.** Déclencheur `workflow_dispatch` uniquement (`push` sur `main` désactivé dans le fichier), sans garde de branche pour un lancement manuel ; job unique avec matrice des trois services, étapes Buildx, Syft, Trivy, GHCR, Cosign et `actions/attest@v4`. Aucun run réussi ni preuve récupérée n'est consigné ; les parcours Pull Request et publication après fusion `main` restent cibles non implémentées. |
 | **Workflow actuel — détail** | `.github/workflows/ci.yml` | Construit localement (`linux/amd64`), génère SBOM et rapport Trivy sur le tag local `sha-<commit>`, pousse `sha-<commit>` et `latest` avant de résoudre le digest, puis signe/atteste le digest. Trivy utilise `format: 'cosign-vuln'` et `exit-code: '0'` (autres options par défaut), non bloquant ; métadonnées de base et politique non appliquées ; actions non épinglées par SHA. |
 
 Autres constats de vérification :
@@ -259,8 +271,9 @@ Autres constats de vérification :
   `3475ea9a74d848423b11c98184824127f2ec37b6bb462beb13f713b3b0b7df2e` et est
   inscrite dans chaque rapport.
 - Le workflow `.github/workflows/ci.yml` a été ajouté par les commits `239e434`
-  à `23bd405` (22 au 28 décembre 2026) ; il contredit les anciennes affirmations
-  d'absence de workflow et ses choix restent à confirmer.
+  à `23bd405` (22 au 28 décembre 2026) ; dans son état actuel, il ne se déclenche
+  que manuellement (`workflow_dispatch`, `push` sur `main` commenté), sans garde
+  de branche, et ses choix restent à confirmer.
 
 ## 9. Documents liés
 

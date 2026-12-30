@@ -8,8 +8,8 @@ déclencheurs, les responsabilités et les sorties attendues.
 
 > **Statut vérifié (2026-12-30) : un workflow unique existe, il n'est pas validé.**
 > Le dépôt contient `.github/workflows/ci.yml` (commits `239e434` à `23bd405`),
-> déclenché par `workflow_dispatch` **et** `push` sur `main` (lignes 17-21 ;
-> le commentaire du fichier affirme encore que le push est désactivé), avec un
+> déclenché par `workflow_dispatch` uniquement dans l'état actuel du fichier
+> (`push` sur `main` désactivé, lignes 17-21), sans garde de branche, avec un
 > job unique et une matrice `requests` / `documents` / `notifications`. Aucun
 > run réussi ni preuve récupérée n'est consigné. Les parcours Pull Request et
 > publication après fusion dans `main` restent des **cibles non implémentées**
@@ -157,9 +157,9 @@ flowchart TD
 
 > **Cible non implémentée.** Le diagramme représente des responsabilités cibles
 > du parcours de publication après fusion dans `main`. Le workflow actuel
-> (`ci.yml`, non validé) se déclenche aussi sur `push` dans `main` et
-> `workflow_dispatch`, mais ne réalise pas ce parcours cible et suit l'ordre
-> décrit au §5.
+> (`ci.yml`, non validé) se déclenche uniquement sur `workflow_dispatch`
+> (`push` sur `main` désactivé), mais ne réalise pas ce parcours cible et suit
+> l'ordre décrit au §5.
 
 ## 5. Workflow actuel observé (non validé)
 
@@ -173,11 +173,10 @@ aucune étape.
 
 ### 5.1 Déclencheur, job et matrice
 
-- **Déclencheurs** : `workflow_dispatch` **et** `push` sur `main` (lignes 17-21),
-  alors que le commentaire du fichier (lignes 15-16) affirme encore que le push
-  sur `main` est désactivé : incohérence interne à documenter sans modifier le
-  workflow. Aucune garde n'impose `refs/heads/main` à un lancement manuel : il
-  peut viser une autre référence.
+- **Déclencheur** : `workflow_dispatch` uniquement dans l'état actuel du
+  fichier ; le bloc `push` sur `main` est commenté (lignes 17-21). Aucune garde
+  n'impose `refs/heads/main` à un lancement manuel : il peut viser une autre
+  référence.
 - **Job unique** : `build-and-push`, exécuté sur `ubuntu-latest`.
 - **Matrice** : `include` avec `requests`, `documents`, `notifications` ;
   `fail-fast: false` ; chaque instance construit la cible de même nom du
@@ -242,12 +241,12 @@ Actions et outils référencés (aucun n'est épinglé par commit SHA) :
 
 - Le parcours Pull Request (tests, SAST, SCA, détection de secrets, Trivy
   préliminaire) et le parcours cible de publication après fusion `main` ne sont
-  pas implémentés : le workflow réagit aussi au `push` sur `main`, mais suit
-  l'ordre non validé décrit ci-dessus et ne réalise pas les contrôles cibles.
-- Le déclenchement `workflow_dispatch` n'est pas restreint à `main` ; le
-  commentaire contraire sur le push et le déclenchement `push` effectif
-  constituent une incohérence interne. Le workflow ne réalise pas la séparation
-  des déclencheurs décrite en §3 et §4.
+  pas implémentés : le workflow ne se déclenche que manuellement
+  (`workflow_dispatch`), le `push` sur `main` étant désactivé, et suit l'ordre
+  non validé décrit ci-dessus sans réaliser les contrôles cibles.
+- Le déclenchement `workflow_dispatch` n'est pas restreint à `main`, sans garde
+  de branche ; le déclenchement `push` sur `main` est désactivé. Le workflow ne
+  réalise pas la séparation des déclencheurs décrite en §3 et §4.
 - Le workflow est monolithique : permissions globales, pas de séparation des
   privilèges entre étapes, pas de règle de concurrence.
 - Le SBOM et le rapport Trivy sont produits sur le tag local avant le push et
@@ -324,9 +323,9 @@ vérifiables par digest. Voir [`../roadmap.md`](../roadmap.md).
 
 | Élément | État |
 |---|---|
-| `.github/workflows/ci.yml` | **Présent, non validé** : déclencheurs `workflow_dispatch` et `push` sur `main` (commentaire contradictoire), job unique avec matrice des trois services, Buildx, Syft, Trivy (`format: 'cosign-vuln'`, `exit-code: '0'`), GHCR, Cosign et `actions/attest@v4` ; aucun run réussi consigné |
+| `.github/workflows/ci.yml` | **Présent, non validé** : déclencheur `workflow_dispatch` uniquement (`push` sur `main` désactivé), sans garde de branche, job unique avec matrice des trois services, Buildx, Syft, Trivy (`format: 'cosign-vuln'`, `exit-code: '0'`), GHCR, Cosign et `actions/attest@v4` ; aucun run réussi consigné |
 | Workflow Pull Request cible | Non implémenté |
-| Workflow publication sur `push` `main` cible | Non implémenté au sens de la cible ; le workflow actuel réagit aussi au `push` sur `main` mais reste non validé |
+| Workflow publication sur `push` `main` cible | Non implémenté au sens de la cible ; le workflow actuel ne se déclenche que manuellement (`workflow_dispatch`) et reste non validé |
 | Workflow CD | Suspendu, non implémenté |
 | Vérificateur local autonome | Implémenté et testé (50 tests mockés) hors CI/CD ; politique YAML, rapports atomiques ; n'applique ni la sévérité ni la fraîcheur de la base ; non intégré |
 | Syft en CI | Étape présente dans le workflow actuel, non validée |
